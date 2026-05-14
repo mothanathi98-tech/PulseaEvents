@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SPLASH Pool Party</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://js.paystack.co/v2/inline.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#03050e;--surface:#080c1a;--card:#0d1124;--border:rgba(0,212,255,.12);
+  --accent:#00d4ff;--accent2:#7b61ff;--danger:#ff4d6d;--success:#00e676;
+  --text:#f0f2ff;--muted:#6b728a;--radius:16px;
+  --font-display:'Black Ops One',cursive;--font-body:'Syne',sans-serif;
+}
+
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);overflow-x:hidden}
+
+/* ── NOISE TEXTURE ── */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:.5}
+
+/* ── NAV ── */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:18px 32px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,rgba(3,5,14,.95),transparent);backdrop-filter:blur(4px)}
+.nav-logo{font-family:var(--font-display);font-size:22px;letter-spacing:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-links{display:flex;gap:28px;align-items:center}
+.nav-links a{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.nav-links a:hover{color:var(--text)}
+.nav-cta{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:50px;padding:10px 22px;font-size:12px;font-weight:800;letter-spacing:2px;color:#000;cursor:pointer;font-family:var(--font-body);text-transform:uppercase;transition:opacity .2s;text-decoration:none}
+.nav-cta:hover{opacity:.85}
+
+/* ── HERO ── */
+.hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:120px 24px 80px;z-index:1}
+
+/* animated orbs */
+.orb{position:absolute;border-radius:50%;pointer-events:none}
+.orb1{width:600px;height:600px;background:radial-gradient(circle,rgba(0,212,255,.18) 0%,transparent 70%);top:-150px;right:-200px;animation:drift1 12s ease-in-out infinite}
+.orb2{width:500px;height:500px;background:radial-gradient(circle,rgba(123,97,255,.15) 0%,transparent 70%);bottom:-100px;left:-150px;animation:drift2 15s ease-in-out infinite}
+.orb3{width:300px;height:300px;background:radial-gradient(circle,rgba(0,230,118,.08) 0%,transparent 70%);top:40%;left:10%;animation:drift1 18s ease-in-out infinite reverse}
+@keyframes drift1{0%,100%{transform:translate(0,0)}50%{transform:translate(40px,-30px)}}
+@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-30px,40px)}}
+
+.hero-tag{font-size:11px;font-weight:700;letter-spacing:4px;text-transform:uppercase;color:var(--accent);background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.25);border-radius:50px;padding:8px 18px;margin-bottom:28px;display:inline-flex;align-items:center;gap:8px;animation:fadeUp .6s .1s both}
+.hero-tag::before{content:'';width:3px;height:14px;background:linear-gradient(to bottom,var(--accent),var(--accent2));border-radius:2px;display:inline-block}
+.hero-title{font-family:var(--font-display);font-size:clamp(72px,15vw,140px);line-height:.9;letter-spacing:8px;margin-bottom:16px;animation:fadeUp .6s .2s both}
+.hero-title span{display:block;background:linear-gradient(135deg,var(--accent) 0%,var(--accent2) 50%,#ff61d2 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 40px rgba(0,212,255,.3))}
+.hero-subtitle{font-size:clamp(14px,3vw,18px);color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:48px;animation:fadeUp .6s .3s both}
+.hero-badges{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:52px;animation:fadeUp .6s .4s both}
+.badge{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:50px;padding:10px 18px}
+.badge-icon{font-size:16px}
+.hero-cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;animation:fadeUp .6s .5s both}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:50px;padding:16px 36px;font-size:14px;font-weight:800;letter-spacing:2px;color:#000;cursor:pointer;font-family:var(--font-body);text-transform:uppercase;transition:all .2s;text-decoration:none;display:inline-block}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,212,255,.4)}
+.btn-ghost{background:transparent;border:1.5px solid var(--border);border-radius:50px;padding:16px 36px;font-size:14px;font-weight:800;letter-spacing:2px;color:var(--text);cursor:pointer;font-family:var(--font-body);text-transform:uppercase;transition:all .2s;text-decoration:none;display:inline-block}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+.scroll-hint{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;animation:bounce 2s infinite}
+.scroll-hint span{font-size:10px;letter-spacing:2px;color:var(--muted)}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(6px)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── SECTION BASE ── */
+section{position:relative;z-index:1;padding:100px 24px}
+.section-label{font-size:10px;font-weight:700;letter-spacing:4px;color:var(--accent);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.section-label::before{content:'';display:inline-block;width:3px;height:22px;background:linear-gradient(to bottom,var(--accent),var(--accent2));border-radius:2px;flex-shrink:0}
+.section-title{font-family:var(--font-display);font-size:clamp(36px,6vw,64px);letter-spacing:4px;line-height:1.05;margin-bottom:16px}
+.section-sub{font-size:15px;color:var(--muted);line-height:1.7;max-width:540px}
+.container{max-width:1100px;margin:0 auto}
+
+/* ── DIVIDER ── */
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:0 24px}
+
+/* ── COUNTDOWN ── */
+.countdown-section{background:linear-gradient(135deg,rgba(0,212,255,.06),rgba(123,97,255,.06));border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:60px 24px;text-align:center;z-index:1;position:relative}
+.countdown-label{font-size:11px;letter-spacing:4px;color:var(--muted);text-transform:uppercase;margin-bottom:28px}
+.countdown-row{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
+.countdown-box{text-align:center}
+.countdown-num{font-family:var(--font-display);font-size:clamp(48px,8vw,80px);line-height:1;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.countdown-unit{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-top:4px}
+.countdown-sep{font-family:var(--font-display);font-size:60px;color:var(--border);line-height:1;align-self:center;margin-bottom:20px}
+
+/* ── TICKETS ── */
+.tickets-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:52px}
+.ticket-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px;position:relative;overflow:hidden;transition:all .3s}
+.ticket-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,212,255,.04),transparent);opacity:0;transition:opacity .3s}
+.ticket-card:hover{transform:translateY(-4px);border-color:rgba(0,212,255,.3);box-shadow:0 20px 60px rgba(0,212,255,.1)}
+.ticket-card:hover::before{opacity:1}
+.ticket-card.featured{border-color:rgba(0,212,255,.4);background:linear-gradient(145deg,#0d1528,#0a1020)}
+.ticket-badge{position:absolute;top:20px;right:20px;font-size:10px;font-weight:800;letter-spacing:2px;padding:5px 12px;border-radius:50px;text-transform:uppercase}
+.badge-hot{background:rgba(255,77,109,.15);color:var(--danger);border:1px solid rgba(255,77,109,.3)}
+.badge-vip{background:rgba(0,212,255,.12);color:var(--accent);border:1px solid rgba(0,212,255,.3)}
+.badge-limited{background:rgba(123,97,255,.12);color:var(--accent2);border:1px solid rgba(123,97,255,.3)}
+.ticket-type{font-size:11px;font-weight:700;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:10px}
+.ticket-name{font-family:var(--font-display);font-size:28px;letter-spacing:2px;margin-bottom:16px}
+.ticket-price{font-family:var(--font-display);font-size:48px;letter-spacing:2px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px}
+.ticket-per{font-size:12px;color:var(--muted);margin-bottom:24px}
+.ticket-perks{list-style:none;margin-bottom:28px}
+.ticket-perks li{font-size:13px;color:var(--muted);padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04);display:flex;align-items:center;gap:8px}
+.ticket-perks li:last-child{border-bottom:none}
+.tick{color:var(--success);font-size:14px}
+.ticket-btn{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:12px;padding:15px;font-size:13px;font-weight:800;letter-spacing:2px;color:#000;cursor:pointer;font-family:var(--font-body);text-transform:uppercase;transition:opacity .2s}
+.ticket-btn:hover{opacity:.85}
+.ticket-btn.ghost{background:transparent;border:1.5px solid var(--border);color:var(--text)}
+.ticket-btn.ghost:hover{border-color:var(--accent)}
+
+/* ── VIBE ── */
+.vibe-section{padding:100px 24px}
+.vibe-grid{margin-top:52px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto auto;gap:12px}
+.vibe-cell{border-radius:16px;overflow:hidden;position:relative;background:var(--card);border:1px solid var(--border)}
+.vibe-cell.tall{grid-row:span 2}
+.vibe-placeholder{width:100%;height:100%;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,var(--card),var(--surface))}
+.vibe-placeholder .v-icon{font-size:32px;opacity:.4}
+.vibe-placeholder .v-text{font-size:11px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.vibe-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.7),transparent);display:flex;align-items:flex-end;padding:16px;opacity:0;transition:opacity .3s}
+.vibe-cell:hover .vibe-overlay{opacity:1}
+.vibe-caption{font-size:12px;font-weight:700;letter-spacing:1px}
+
+/* ── LINEUP ── */
+.lineup-section{padding:100px 24px;background:linear-gradient(135deg,rgba(123,97,255,.05),rgba(0,212,255,.03))}
+.lineup-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:52px}
+.dj-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;text-align:center;transition:all .2s}
+.dj-card:hover{border-color:rgba(0,212,255,.3);transform:translateY(-2px)}
+.dj-avatar{width:70px;height:70px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),var(--accent));margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:28px}
+.dj-name{font-family:var(--font-display);font-size:18px;letter-spacing:2px;margin-bottom:4px}
+.dj-genre{font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+.dj-time{font-size:12px;color:var(--accent);font-weight:700;margin-top:6px}
+
+/* ── RSVP FORM ── */
+.rsvp-section{padding:100px 24px}
+.rsvp-inner{max-width:560px;margin:0 auto}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.form-field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.form-label{font-size:11px;font-weight:700;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.form-input{background:var(--card);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;font-size:15px;color:var(--text);outline:none;transition:border-color .2s;font-family:var(--font-body);width:100%}
+.form-input:focus{border-color:var(--accent)}
+.form-input::placeholder{color:var(--muted)}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b728a' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;cursor:pointer}
+.form-select option{background:#0d1124}
+.submit-btn{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:14px;padding:18px;font-size:15px;font-weight:800;letter-spacing:3px;color:#000;cursor:pointer;font-family:var(--font-body);text-transform:uppercase;transition:all .2s;margin-top:4px}
+.submit-btn:hover{transform:translateY(-2px);box-shadow:0 16px 48px rgba(0,212,255,.35)}
+.submit-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+
+#formSuccess{display:none;text-align:center;padding:40px 20px;background:rgba(0,230,118,.06);border:1px solid rgba(0,230,118,.2);border-radius:16px;margin-top:20px}
+#formSuccess .success-icon{font-size:48px;margin-bottom:12px}
+#formSuccess .success-title{font-family:var(--font-display);font-size:24px;letter-spacing:3px;color:var(--success);margin-bottom:8px}
+#formSuccess .success-sub{font-size:14px;color:var(--muted);line-height:1.6}
+
+/* ── INFO SECTION ── */
+.info-section{padding:80px 24px;background:linear-gradient(135deg,rgba(0,212,255,.04),rgba(123,97,255,.04));border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;margin-top:40px}
+.info-card{text-align:center}
+.info-icon{font-size:36px;margin-bottom:12px}
+.info-title{font-weight:800;font-size:15px;margin-bottom:6px}
+.info-desc{font-size:13px;color:var(--muted);line-height:1.6}
+
+/* ── FOOTER ── */
+footer{padding:48px 24px;text-align:center;border-top:1px solid var(--border);z-index:1;position:relative}
+.footer-logo{font-family:var(--font-display);font-size:28px;letter-spacing:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}
+.footer-sub{font-size:11px;color:var(--muted);letter-spacing:2px}
+.footer-links{display:flex;gap:24px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.footer-links a{font-size:12px;color:var(--muted);text-decoration:none;letter-spacing:1px;transition:color .2s}
+.footer-links a:hover{color:var(--text)}
+
+/* mobile */
+@media(max-width:600px){
+  nav{padding:16px 20px}.nav-links{gap:16px}.nav-links a{display:none}
+  .form-grid{grid-template-columns:1fr}
+  .vibe-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto}
+  .vibe-cell.tall{grid-row:span 1}
+  .section-label{font-size:10px}
+  .section-label::before{height:18px}
+  .hero-tag::before{height:12px}
+  .section-title{letter-spacing:2px}
+  .countdown-sep{font-size:40px}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">SPLASH</div>
+  <div class="nav-links">
+    <a href="#tickets">Tickets</a>
+    <a href="#vibe">Vibe</a>
+    <a href="#lineup">Lineup</a>
+    <a href="#rsvp">RSVP</a>
+    <a href="#rsvp" class="nav-cta">Get Tickets</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="home">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <div class="hero-tag" id="heroTag">🌊 One Night Only</div>
+  <h1 class="hero-title"><span id="heroTitle">SPLASH</span></h1>
+  <p class="hero-subtitle" id="heroSub">Pool Party · Vosloorus · Endaweni Ultra Lounge</p>
+  <div class="hero-badges">
+    <div class="badge"><span class="badge-icon">📅</span> <span id="badgeDate">Saturday, 19 April 2025</span></div>
+    <div class="badge"><span class="badge-icon">🕘</span> <span id="badgeTime">9:00 PM – 2:00 AM</span></div>
+    <div class="badge"><span class="badge-icon">📍</span> <span id="badgeVenue">Endaweni Ultra Lounge</span></div>
+  </div>
+  <div class="hero-cta-row">
+    <a href="#rsvp" class="btn-primary">Get Your Ticket 🎟️</a>
+    <a href="#vibe" class="btn-ghost">See the Vibe</a>
+  </div>
+
+  <div class="scroll-hint">
+    <span>Scroll</span>
+    <span style="font-size:18px">↓</span>
+  </div>
+</section>
+
+<!-- COUNTDOWN -->
+<div class="countdown-section">
+  <div class="countdown-label">Event Starts In</div>
+  <div class="countdown-row">
+    <div class="countdown-box">
+      <div class="countdown-num" id="cd-days">00</div>
+      <div class="countdown-unit">Days</div>
+    </div>
+    <div class="countdown-sep">:</div>
+    <div class="countdown-box">
+      <div class="countdown-num" id="cd-hours">00</div>
+      <div class="countdown-unit">Hours</div>
+    </div>
+    <div class="countdown-sep">:</div>
+    <div class="countdown-box">
+      <div class="countdown-num" id="cd-mins">00</div>
+      <div class="countdown-unit">Minutes</div>
+    </div>
+    <div class="countdown-sep">:</div>
+    <div class="countdown-box">
+      <div class="countdown-num" id="cd-secs">00</div>
+      <div class="countdown-unit">Seconds</div>
+    </div>
+  </div>
+</div>
+
+<!-- TICKETS -->
+<section id="tickets">
+  <div class="container">
+    <span class="section-label">🎟️ Admission</span>
+    <h2 class="section-title">GET YOUR TICKET</h2>
+    <p class="section-sub">Secure your spot before we sell out. Limited capacity — first come, first served.</p>
+
+    <div class="tickets-grid">
+
+      <!-- Early Bird -->
+      <div class="ticket-card">
+        <div class="ticket-badge badge-hot">🔥 Selling Fast</div>
+        <div class="ticket-type">Limited Offer</div>
+        <div class="ticket-name">EARLY BIRD</div>
+        <div class="ticket-price" id="priceEarlyDisplay">R80</div>
+        <div class="ticket-per">per person</div>
+        <ul class="ticket-perks">
+          <li><span class="tick">✓</span> General admission</li>
+          <li><span class="tick">✓</span> Pool access all night</li>
+          <li><span class="tick">✓</span> Free first drink on entry</li>
+          <li><span class="tick">✓</span> Digital QR ticket via WhatsApp</li>
+          <li style="color:rgba(255,255,255,.2)"><span>✗</span> VIP seating</li>
+        </ul>
+        <button class="ticket-btn ghost" onclick="document.getElementById('rsvp').scrollIntoView({behavior:'smooth'})">Book Now</button>
+      </div>
+
+      <!-- General -->
+      <div class="ticket-card featured">
+        <div class="ticket-badge badge-vip">🌊 Most Popular</div>
+        <div class="ticket-type">Standard</div>
+        <div class="ticket-name">GENERAL</div>
+        <div class="ticket-price" id="priceGeneralDisplay">R120</div>
+        <div class="ticket-per">per person</div>
+        <ul class="ticket-perks">
+          <li><span class="tick">✓</span> General admission</li>
+          <li><span class="tick">✓</span> Pool access all night</li>
+          <li><span class="tick">✓</span> Free first drink on entry</li>
+          <li><span class="tick">✓</span> Digital QR ticket via WhatsApp</li>
+          <li style="color:rgba(255,255,255,.2)"><span>✗</span> VIP seating</li>
+        </ul>
+        <button class="ticket-btn" onclick="document.getElementById('rsvp').scrollIntoView({behavior:'smooth'})">Book Now</button>
+      </div>
+
+      <!-- VIP -->
+      <div class="ticket-card">
+        <div class="ticket-badge badge-limited">👑 VIP</div>
+        <div class="ticket-type">Premium</div>
+        <div class="ticket-name">VIP</div>
+        <div class="ticket-price" id="priceVipDisplay">R200</div>
+        <div class="ticket-per">per person</div>
+        <ul class="ticket-perks">
+          <li><span class="tick">✓</span> Priority VIP entry</li>
+          <li><span class="tick">✓</span> Pool access all night</li>
+          <li><span class="tick">✓</span> Welcome drink included</li>
+          <li><span class="tick">✓</span> Reserved VIP seating area</li>
+          <li><span class="tick">✓</span> Digital QR ticket via WhatsApp</li>
+        </ul>
+        <button class="ticket-btn ghost" onclick="document.getElementById('rsvp').scrollIntoView({behavior:'smooth'})">Book VIP</button>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- VIBE GALLERY -->
+<section class="vibe-section" id="vibe">
+  <div class="container">
+    <span class="section-label">📸 Gallery</span>
+    <h2 class="section-title">FEEL THE VIBE</h2>
+    <p class="section-sub">Good music. Cold water. Hot energy. This is SPLASH.</p>
+
+    <div class="vibe-grid" id="galleryGrid">
+      <div class="vibe-cell tall">
+        <div class="vibe-placeholder">
+          <div class="v-icon">🌊</div>
+          <div class="v-text">Pool Action</div>
+        </div>
+        <div class="vibe-overlay"><span class="vibe-caption">Main Pool</span></div>
+      </div>
+      <div class="vibe-cell">
+        <div class="vibe-placeholder">
+          <div class="v-icon">🎶</div>
+          <div class="v-text">The Music</div>
+        </div>
+        <div class="vibe-overlay"><span class="vibe-caption">DJ Set</span></div>
+      </div>
+      <div class="vibe-cell">
+        <div class="vibe-placeholder">
+          <div class="v-icon">🥂</div>
+          <div class="v-text">Drinks & Good Times</div>
+        </div>
+        <div class="vibe-overlay"><span class="vibe-caption">Bar Area</span></div>
+      </div>
+      <div class="vibe-cell">
+        <div class="vibe-placeholder">
+          <div class="v-icon">👯</div>
+          <div class="v-text">The Crowd</div>
+        </div>
+        <div class="vibe-overlay"><span class="vibe-caption">The People</span></div>
+      </div>
+      <div class="vibe-cell">
+        <div class="vibe-placeholder">
+          <div class="v-icon">🌙</div>
+          <div class="v-text">Night Vibes</div>
+        </div>
+        <div class="vibe-overlay"><span class="vibe-caption">After Dark</span></div>
+      </div>
+    </div>
+
+    <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:20px;letter-spacing:1px">📷 Upload your event photos after SPLASH to see them here</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- LINEUP -->
+<section class="lineup-section" id="lineup">
+  <div class="container">
+    <span class="section-label">🎵 DJ Lineup</span>
+    <h2 class="section-title">THE LINEUP</h2>
+    <p class="section-sub">Hand-picked sounds to keep you moving all night.</p>
+
+    <div class="lineup-grid" id="lineupGrid">
+      <div class="dj-card">
+        <div class="dj-avatar">🎧</div>
+        <div class="dj-name">TBA</div>
+        <div class="dj-genre">Headline Act</div>
+        <div class="dj-time">12:00 AM – 2:00 AM</div>
+      </div>
+      <div class="dj-card">
+        <div class="dj-avatar">🎵</div>
+        <div class="dj-name">TBA</div>
+        <div class="dj-genre">Afrobeats · Amapiano</div>
+        <div class="dj-time">10:00 PM – 12:00 AM</div>
+      </div>
+      <div class="dj-card">
+        <div class="dj-avatar">🔊</div>
+        <div class="dj-name">TBA</div>
+        <div class="dj-genre">Opening Set</div>
+        <div class="dj-time">9:00 PM – 10:00 PM</div>
+      </div>
+    </div>
+
+    <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:32px;letter-spacing:1px">🎤 Lineup announcements coming soon — follow us for updates</p>
+  </div>
+</section>
+
+<!-- INFO STRIP -->
+<div class="info-section">
+  <div class="container">
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-icon">📍</div>
+        <div class="info-title">Venue</div>
+        <div class="info-desc" id="infoVenue">Endaweni Ultra Lounge, Vosloorus</div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">🕘</div>
+        <div class="info-title">Doors Open</div>
+        <div class="info-desc" id="infoTime">9:00 PM · Doors close at 2:00 AM</div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">📅</div>
+        <div class="info-title">Date</div>
+        <div class="info-desc" id="infoDate">Saturday, 19 April 2025</div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">👗</div>
+        <div class="info-title">Dress Code</div>
+        <div class="info-desc" id="infoDress">Swimwear + Smart Casual</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RSVP FORM -->
+<section class="rsvp-section" id="rsvp">
+  <div class="container">
+    <div class="rsvp-inner">
+      <span class="section-label">🎟️ Book Now</span>
+      <h2 class="section-title">RSVP</h2>
+      <p class="section-sub" style="margin-bottom:40px">Fill in your details. We'll confirm your spot and send your ticket via WhatsApp.</p>
+
+      <div id="rsvpForm">
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label">First Name</label>
+            <input class="form-input" id="fName" placeholder="Lebo" type="text"/>
+          </div>
+          <div class="form-field">
+            <label class="form-label">Last Name</label>
+            <input class="form-input" id="fSurname" placeholder="Dlamini" type="text"/>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Email Address</label>
+          <input class="form-input" id="fEmail" placeholder="you@email.com" type="email"/>
+        </div>
+        <div class="form-field">
+          <label class="form-label">WhatsApp Number</label>
+          <input class="form-input" id="fPhone" placeholder="071 234 5678" type="tel"/>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Ticket Type</label>
+          <select class="form-input form-select" id="fTicket">
+            <option value="">Select ticket type</option>
+            <option value="Early Bird – R80">🔥 Early Bird – R80</option>
+            <option value="General – R120">🌊 General – R120</option>
+            <option value="VIP – R200">👑 VIP – R200</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Number of Extras (0 if solo)</label>
+          <input class="form-input" id="fExtras" placeholder="0" type="number" min="0" max="10" value="0"/>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Any special requests?</label>
+          <input class="form-input" id="fNote" placeholder="e.g. Table for 4, dietary, etc." type="text"/>
+        </div>
+
+        <button class="submit-btn" id="submitBtn" onclick="submitRSVP()">SECURE MY SPOT 🌊</button>
+        <p style="font-size:11px;color:var(--muted);text-align:center;margin-top:12px;letter-spacing:1px">Your ticket code will be sent to your WhatsApp after confirmation</p>
+      </div>
+
+      <div id="formSuccess">
+        <div class="success-icon">✅</div>
+        <div class="success-title">YOU'RE ON THE LIST</div>
+        <div class="success-sub">We've received your request.<br>Your ticket confirmation will be sent to your WhatsApp shortly.<br><br>See you at SPLASH! 💦🎶</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">SPLASH</div>
+  <div class="footer-sub" id="footerSub">Pool Party · Vosloorus · Est. 2025</div>
+  <div class="footer-links">
+    <a href="#home">Home</a>
+    <a href="#tickets">Tickets</a>
+    <a href="#vibe">Gallery</a>
+    <a href="#lineup">Lineup</a>
+    <a href="#rsvp">RSVP</a>
+  </div>
+  <p style="font-size:11px;color:rgba(107,114,138,.5);margin-top:24px">© 2025 SPLASH. All rights reserved.</p>
+  <p style="font-size:11px;margin-top:10px;letter-spacing:2px;display:flex;align-items:center;justify-content:center;gap:8px;">
+    <span style="width:2px;height:12px;background:linear-gradient(to bottom,var(--accent),var(--accent2));display:inline-block;border-radius:2px;"></span>
+    <span style="background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;">PULSEA™</span>
+    <span style="color:rgba(107,114,138,.6);">by Nkosinathi Mpanza</span>
+    <span style="width:2px;height:12px;background:linear-gradient(to bottom,var(--accent2),var(--accent));display:inline-block;border-radius:2px;"></span>
+  </p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var SUPA_URL = 'https://tyxlkgxbycugixieofsn.supabase.co';
+var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5eGxrZ3hieWN1Z2l4aWVvZnNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYwNTM4OTQsImV4cCI6MjA5MTYyOTg5NH0.svSw7UlQJwmJPD-eH5HFnBD0gBTTvXTJiPGGAh3EUPM';
+var sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+// ── GLOBAL STATE ─────────────────────────────────────────────────────────────
+var S = {};       // settings cache (populated from public_event)
+var LINEUP = [];  // DJ lineup array
+
+// ── LOAD EVERYTHING FROM public_event ────────────────────────────────────────
+async function loadSplashData() {
+  var res = await sb.from('public_event').select('*').limit(1).maybeSingle();
+  var data = res.data;
+
+ if (data) {
+  S.name     = data.name || '';
+  S.date     = data.date || '';
+  S.time     = data.time || '';
+  S.location = data.location || '';
+
+  S.price_early   = data.price_early || '';
+  S.price_general = data.price_general || '';
+  S.price_vip     = data.price_vip || '';
+
+  S.organiser_wa  = data.organiser_wa || '';
+
+  LINEUP = Array.isArray(data.dj_lineup) ? data.dj_lineup : [];
+
+  if (data.img_banner) {
+    var hero = document.querySelector('.hero');
+    if (hero) {
+      hero.style.backgroundImage = 'url(' + data.img_banner + ')';
+      hero.style.backgroundSize = 'cover';
+      hero.style.backgroundPosition = 'center';
+    }
+  }
+
+  applyGallery(data);
+}
+
+  applySettings();
+  applyLineup();
+  applyPrices();
+  startCountdown();
+  initScrollAnimations();
+}
+
+function applySettings() {
+  var name = S.name || 'SPLASH Pool Party';
+
+  document.title = name;
+
+  document.querySelectorAll('.nav-logo, .footer-logo').forEach(function(el) {
+    el.textContent = name.split(' ')[0].toUpperCase();
+  });
+
+  var heroTag = document.getElementById('heroTag');
+  if (heroTag) heroTag.textContent = '🌊 ' + name;
+
+  var heroTitle = document.getElementById('heroTitle');
+  if (heroTitle) heroTitle.textContent = name.split(' ')[0].toUpperCase();
+
+  var heroSub = document.getElementById('heroSub');
+  if (heroSub) heroSub.textContent = name + ' · ' + (S.location || 'Venue TBA');
+
+  var badgeDate = document.getElementById('badgeDate');
+  if (badgeDate && S.date) badgeDate.textContent = S.date;
+
+  var badgeTime = document.getElementById('badgeTime');
+  if (badgeTime && S.time) badgeTime.textContent = S.time;
+
+  var badgeVenue = document.getElementById('badgeVenue');
+  if (badgeVenue && S.location) badgeVenue.textContent = S.location;
+
+  var footerSub = document.getElementById('footerSub');
+  if (footerSub && S.location) footerSub.textContent = name + ' · ' + S.location;
+}
+
+function applyPrices() {
+  var early   = S.price_early   ? 'R' + S.price_early   : 'R80';
+  var general = S.price_general ? 'R' + S.price_general : 'R120';
+  var vip     = S.price_vip     ? 'R' + S.price_vip     : 'R200';
+  var pEarly   = document.getElementById('priceEarlyDisplay');
+  var pGeneral = document.getElementById('priceGeneralDisplay');
+  var pVip     = document.getElementById('priceVipDisplay');
+  if (pEarly)   pEarly.textContent   = early;
+  if (pGeneral) pGeneral.textContent = general;
+  if (pVip)     pVip.textContent     = vip;
+  // Also update RSVP select options
+  var sel = document.getElementById('fTicket');
+  if (sel) {
+    sel.innerHTML =
+      '<option value="">Select ticket type</option>' +
+      '<option value="Early Bird – ' + early + '">🔥 Early Bird – ' + early + '</option>' +
+      '<option value="General – ' + general + '">🌊 General – ' + general + '</option>' +
+      '<option value="VIP – ' + vip + '">👑 VIP – ' + vip + '</option>';
+  }
+}
+
+function applyLineup() {
+  var el = document.getElementById('lineupGrid');
+  if (!el || !LINEUP.length) return;
+  var icons = ['🎧','🎵','🔊','🎤','🎶'];
+  // Pulsea saves {name, time}; old format used {dj_name, genre, time_slot}
+  el.innerHTML = LINEUP.map(function(dj, i) {
+    return '<div class="dj-card">' +
+      '<div class="dj-avatar">' + icons[i % icons.length] + '</div>' +
+      '<div class="dj-name">' + (dj.name || dj.dj_name || 'TBA') + '</div>' +
+      '<div class="dj-genre">' + (dj.genre || 'DJ Set') + '</div>' +
+      '<div class="dj-time">' + (dj.time || dj.time_slot || 'Time TBA') + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function applyGallery(data) {
+  var el = document.getElementById('galleryGrid');
+  if (!el) return;
+  // Collect the three image slots uploaded from Pulsea admin
+  var photos = [];
+  if (data && data.img_banner)  photos.push(data.img_banner);
+  if (data && data.img_flyer)   photos.push(data.img_flyer);
+  if (data && data.img_gallery) photos.push(data.img_gallery);
+  if (!photos.length) return; // keep placeholder cells if no images uploaded yet
+  el.innerHTML = photos.map(function(url, i) {
+    return '<div class="vibe-cell' + (i === 0 ? ' tall' : '') + '">' +
+      '<img src="' + url + '" style="width:100%;height:100%;object-fit:cover;min-height:200px;border-radius:16px;" />' +
+      '</div>';
+  }).join('');
+}
+
+// ── COUNTDOWN ────────────────────────────────────────────────────────────────
+function startCountdown() {
+  // Build event date from settings (ev_day is a text string so we try to parse it)
+  // Fallback to a far future date so it doesn't show 00:00:00:00
+  var dateStr = S.date || null; // optional ISO date in settings
+  var eventDate = dateStr ? new Date(dateStr) : new Date(Date.now() + 30 * 86400000);
+
+  function update() {
+    var diff = eventDate - new Date();
+    if (diff <= 0) {
+      ['cd-days','cd-hours','cd-mins','cd-secs'].forEach(function(id) {
+        document.getElementById(id).textContent = '00';
+      });
+      return;
+    }
+    document.getElementById('cd-days').textContent  = String(Math.floor(diff / 86400000)).padStart(2,'0');
+    document.getElementById('cd-hours').textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2,'0');
+    document.getElementById('cd-mins').textContent  = String(Math.floor((diff % 3600000) / 60000)).padStart(2,'0');
+    document.getElementById('cd-secs').textContent  = String(Math.floor((diff % 60000) / 1000)).padStart(2,'0');
+  }
+  update();
+  setInterval(update, 1000);
+}
+
+// ── RSVP ─────────────────────────────────────────────────────────────────────
+// ── RSVP & PAYMENT ──────────────────────────────────────────────────────────
+async function submitRSVP() {
+  // 1. Collect Data
+  var fName = document.getElementById('fName').value.trim();
+  var fSurname = document.getElementById('fSurname').value.trim();
+  var email = document.getElementById('fEmail').value.trim();
+  var phone = document.getElementById('fPhone').value.trim();
+  var ticketValue = document.getElementById('fTicket').value; // e.g. "General – R120"
+  var extras = document.getElementById('fExtras').value;
+  var note = document.getElementById('fNote').value.trim();
+  var fullName = (fName + ' ' + fSurname).trim();
+
+  // 2. Validation
+  if (!fullName || !phone || !email || !ticketValue) { 
+    alert('Please provide your name, email, WhatsApp number, and ticket type.'); 
+    return; 
+  }
+
+  // FIX: Split "General – R120" into clean type "General" and numeric amount 120
+  // so ticket_type stored in DB is always clean and analytics price lookup works
+  var ticketType  = ticketValue.split(/[–-]/)[0].trim(); // "General"
+  var priceMatch  = ticketValue.match(/R\s*(\d+)/i);
+  var ticketPrice = priceMatch ? parseInt(priceMatch[1], 10) : 0; // 120
+
+  var btn = document.getElementById('submitBtn');
+  var originalText = btn.textContent;
+  btn.textContent = 'Processing...';
+  btn.disabled = true;
+
+  // 3. Trigger Paystack
+  const paystack = new PaystackPop();
+  paystack.newTransaction({
+    key: 'pk_test_8543527b02393ab5ac2d4c83c79f46b79dfbf37d', // <-- CHANGE THIS TO YOUR LIVE KEY BEFORE GO-LIVE
+    email: email,
+    amount: ticketPrice * 100, // Paystack works in cents (R120 = 12000)
+    currency: 'ZAR',
+    onSuccess: function(transaction) {
+      completeRegistration(fullName, phone, ticketType, ticketPrice, extras, note, transaction.reference);
+    },
+    onCancel: function() {
+      btn.textContent = originalText;
+      btn.disabled = false;
+      alert('Payment cancelled. Please try again to secure your spot.');
+    }
+  });
+}
+
+// ── REGISTRATION LOGIC (Runs after Payment) ──────────────────────────────────
+var EDGE_URL = 'https://tyxlkgxbycugixieofsn.supabase.co/functions/v1/send-whatsapp';
+
+async function completeRegistration(name, phone, ticketType, ticketPrice, extras, note, ref) {
+  var eventName  = S.name || 'SPLASH';
+  // Cryptographically secure ticket code
+  var arr = new Uint8Array(5);
+  crypto.getRandomValues(arr);
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var ticketCode = "PS" + Array.from(arr).map(function(b) { return chars[b % chars.length]; }).join("");
+
+  // A. Save to Supabase — ticket_type is now clean ("General", not "General – R120")
+  var insertRes = await sb.from('guests').insert({
+    name:        name,
+    phone:       phone,
+    ticket_type: ticketType,
+    payment_ref: ref,
+    plus_ones:   parseInt(extras) || 0,
+    code:        ticketCode,
+    checked_in:  false
+  });
+
+  if (insertRes.error) {
+    console.error('Insert failed:', insertRes.error);
+    alert('⚠️ Your payment went through but we had a problem saving your ticket. Please screenshot this page and WhatsApp us immediately. Your reference is: ' + ref);
+    // Still continue — try to send WhatsApp
+  }
+
+  // B. Send WhatsApp via Meta Cloud API (Edge Function)
+  var waSent = false;
+  try {
+    var waRes = await fetch(EDGE_URL, {
+      method:  'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + SUPA_KEY  // Required by edge function auth guard
+      },
+      body: JSON.stringify({
+        phone:       phone,
+        name:        name,
+        code:        ticketCode,
+        ticket_type: ticketType,
+        event_name:  eventName,
+        price:       ticketPrice,
+        plus_ones:   parseInt(extras) || 0,
+      }),
+    });
+    waSent = waRes.ok;
+  } catch (err) {
+    console.warn('WhatsApp Edge Function failed:', err);
+  }
+
+  // C. Fallback — open wa.me if Edge Function failed
+  if (!waSent) {
+    var orgPhone = (S.organiser_wa || '0670388044').replace(/\D/g, '');
+    var msg =
+      '🎟️ *CONFIRMED: ' + eventName.toUpperCase() + '*\n\n' +
+      '👤 *Guest:* ' + name + '\n' +
+      '🎫 *Ticket:* ' + ticketType + '\n' +
+      '🔑 *Code:* ' + ticketCode + '\n' +
+      '💰 *Paid:* R' + ticketPrice + '\n' +
+      '💳 *Ref:* ' + ref +
+      (note ? '\n📝 ' + note : '') +
+      '\n\n_Show this code at the door._\n\n*PULSEA™*';
+    window.open('https://wa.me/' + orgPhone + '?text=' + encodeURIComponent(msg), '_blank');
+  }
+
+  // D. Show Success UI
+  setTimeout(function() {
+    document.getElementById('rsvpForm').style.display  = 'none';
+    document.getElementById('formSuccess').style.display = 'block';
+    document.getElementById('formSuccess').scrollIntoView({ behavior: 'smooth' });
+  }, 500);
+}
+
+// ── GALLERY & OTHERS ────────────────────────────────────────────────────────
+// applyGallery defined above
+
+// Ensure the RSVP button in your HTML calls submitRSVP()
+// <button onclick="submitRSVP()" id="submitBtn">PAY & RSVP</button>
+
+// ── SCROLL ANIMATIONS ─────────────────────────────────────────────────────────
+function initScrollAnimations() {
+  var observer = new IntersectionObserver(function(entries) {
+    entries.forEach(function(e) { if (e.isIntersecting) e.target.style.opacity = '1'; });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.ticket-card, .dj-card, .info-card, .vibe-cell').forEach(function(el) {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.6s ease, transform 0.3s ease';
+    observer.observe(el);
+  });
+}
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+  loadSplashData();
+});
+</script>
+</body>
+</html>

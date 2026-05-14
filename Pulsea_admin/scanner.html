@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>QR Check-In Scanner</title>
+
+  <style>
+    body {
+      background:#0b0f1a;
+      color:white;
+      font-family:sans-serif;
+      text-align:center;
+      padding:20px;
+      transition: background 0.3s;
+    }
+
+    .flash-success {
+      background-color: rgba(0,255,150,0.2) !important;
+    }
+
+    .flash-error {
+      background-color: rgba(255,50,80,0.2) !important;
+    }
+
+    #https-warning {
+      display: none;
+      background: rgba(255,200,0,0.15);
+      border: 1px solid rgba(255,200,0,0.4);
+      color: #ffd000;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin: 0 auto 20px auto;
+      max-width: 320px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- FIX 5: HTTPS warning banner (shows automatically if not on https/localhost) -->
+<div id="https-warning">
+  ⚠️ Camera requires HTTPS or localhost.<br>
+  Open this page from a hosted server, not a local file.
+</div>
+
+<h2>📷 Scan Ticket</h2>
+
+<div id="reader" style="width:300px;margin:auto;"></div>
+
+<h3 id="result" style="margin-top:20px;color:#00d4ff;"></h3>
+<h4 id="counter" style="margin-top:10px;color:#aaa;">Checked in: 0</h4>
+
+<!-- FIX 4: Pinned html5-qrcode to stable version 2.3.8 -->
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8"></script>
+
+<!-- FIX 1: Pinned Supabase to v2 so it never silently breaks -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+
+// FIX 5: Detect non-HTTPS environment and warn user
+if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+  document.getElementById("https-warning").style.display = "block";
+}
+
+const sb = supabase.createClient(
+  "https://tyxlkgxbycugixieofsn.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5eGxrZ3hieWN1Z2l4aWVvZnNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYwNTM4OTQsImV4cCI6MjA5MTYyOTg5NH0.svSw7UlQJwmJPD-eH5HFnBD0gBTTvXTJiPGGAh3EUPM"
+);
+
+const resultEl = document.getElementById("result");
+const counterEl = document.getElementById("counter");
+
+// FIX 2: Replaced broken Google Actions audio URLs with Web Audio API tones
+// These work in every browser with zero CORS issues
+function playTone(freq, duration, type = "sine") {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = freq;
+    osc.type = type;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+  } catch (e) {
+    console.warn("Audio playback failed:", e);
+  }
+}
+
+function playSuccess() {
+  // Two rising tones — feels like a "ding ding"
+  playTone(660, 0.15);
+  setTimeout(() => playTone(880, 0.2), 150);
+}
+
+function playError() {
+  // Low buzzy tone — feels like a reject
+  playTone(220, 0.35, "sawtooth");
+}
+
+let scanningLocked = false;
+
+// 📊 LOAD INITIAL COUNT
+async function loadCount() {
+  const { count } = await sb
+    .from("guests")
+    .select("*", { count: "exact", head: true })
+    .eq("checked_in", true);
+
+  counterEl.textContent = "Checked in: " + (count || 0);
+}
+loadCount();
+
+// 🔍 WHEN QR IS SCANNED
+async function onScanSuccess(code) {
+
+  if (scanningLocked) return;
+  scanningLocked = true;
+
+  resultEl.innerHTML = "Checking...";
+
+  try {
+    const { data, error } = await sb
+      .from("guests")
+      .select("*")
+      .eq("code", code)
+      .maybeSingle();
+
+    if (error || !data) {
+      resultEl.innerHTML = "❌ Invalid Ticket";
+      flash("error");
+      playError();
+      scanningLocked = false;
+      return;
+    }
+
+    if (data.checked_in) {
+      resultEl.innerHTML = `
+        ⚠️ Already Checked In<br><br>
+        <b>${data.name}</b><br>
+        Ticket: ${data.ticket_type}<br>
+        Extras: ${data.plus_ones || 0}
+      `;
+      flash("error");
+      playError();
+      scanningLocked = false;
+      return;
+    }
+
+    // ✅ Mark as checked in
+    await sb
+      .from("guests")
+      .update({ checked_in: true })
+      .eq("id", data.id);
+
+    // 🎉 SUCCESS UI
+    resultEl.innerHTML = `
+      ✅ ENTRY APPROVED<br><br>
+      <b>${data.name}</b><br>
+      Ticket: ${data.ticket_type}<br>
+      Extras: ${data.plus_ones || 0}
+    `;
+
+    flash("success");
+    playSuccess();
+
+    // 🔢 Update counter
+    loadCount();
+
+  } catch (err) {
+    console.error(err);
+    resultEl.innerHTML = "❌ Error checking ticket";
+    flash("error");
+    playError();
+  }
+
+  setTimeout(() => {
+    scanningLocked = false;
+  }, 2000);
+}
+
+// FIX 3: Added error callback to scanner.render()
+// Without this, failed scan frames throw unhandled errors in the console
+function onScanError(err) {
+  // Silently ignore frame-level errors (camera still scanning, not a real failure)
+  // You can console.warn(err) here if you want to debug
+}
+
+// 🎨 FLASH EFFECT
+function flash(type) {
+  if (type === "success") {
+    document.body.classList.add("flash-success");
+    setTimeout(() => document.body.classList.remove("flash-success"), 300);
+  } else {
+    document.body.classList.add("flash-error");
+    setTimeout(() => document.body.classList.remove("flash-error"), 300);
+  }
+}
+
+// 🎥 START CAMERA
+const scanner = new Html5QrcodeScanner("reader", {
+  fps: 10,
+  qrbox: 250
+});
+
+// FIX 3: Pass both success AND error callbacks
+scanner.render(onScanSuccess, onScanError);
+
+</script>
+
+</body>
+</html>
