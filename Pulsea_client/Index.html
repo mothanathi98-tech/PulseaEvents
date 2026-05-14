@@ -367,27 +367,10 @@ footer{padding:48px 24px;text-align:center;border-top:1px solid var(--border);z-
     <p class="section-sub">Hand-picked sounds to keep you moving all night.</p>
 
     <div class="lineup-grid" id="lineupGrid">
-      <div class="dj-card">
-        <div class="dj-avatar">🎧</div>
-        <div class="dj-name">TBA</div>
-        <div class="dj-genre">Headline Act</div>
-        <div class="dj-time">12:00 AM – 2:00 AM</div>
-      </div>
-      <div class="dj-card">
-        <div class="dj-avatar">🎵</div>
-        <div class="dj-name">TBA</div>
-        <div class="dj-genre">Afrobeats · Amapiano</div>
-        <div class="dj-time">10:00 PM – 12:00 AM</div>
-      </div>
-      <div class="dj-card">
-        <div class="dj-avatar">🔊</div>
-        <div class="dj-name">TBA</div>
-        <div class="dj-genre">Opening Set</div>
-        <div class="dj-time">9:00 PM – 10:00 PM</div>
-      </div>
+      <!-- Populated from admin DJ lineup settings -->
     </div>
 
-    <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:32px;letter-spacing:1px">🎤 Lineup announcements coming soon — follow us for updates</p>
+    <p id="lineupHint" style="font-size:12px;color:var(--muted);text-align:center;margin-top:32px;letter-spacing:1px">🎤 Lineup announcements coming soon — follow us for updates</p>
   </div>
 </section>
 
@@ -518,13 +501,17 @@ async function loadSplashData() {
   S.time     = data.time || '';
   S.location = data.location || '';
 
-  S.price_early   = data.price_early || '';
-  S.price_general = data.price_general || '';
-  S.price_vip     = data.price_vip || '';
+  S.price_early   = data.price_early   != null ? data.price_early   : '';
+  S.price_general = data.price_general != null ? data.price_general : '';
+  S.price_vip     = data.price_vip     != null ? data.price_vip     : '';
 
-  S.organiser_wa  = data.organiser_wa || '';
+  S.organiser_wa = data.organiser_wa || '';
 
   LINEUP = Array.isArray(data.dj_lineup) ? data.dj_lineup : [];
+
+  // Attach slide4/slide5 to data object so applyGallery sees them
+  data.img_slide4 = data.img_slide4 || null;
+  data.img_slide5 = data.img_slide5 || null;
 
   if (data.img_banner) {
     var hero = document.querySelector('.hero');
@@ -546,7 +533,7 @@ async function loadSplashData() {
 }
 
 function applySettings() {
-  var name = S.name || 'SPLASH Pool Party';
+  var name = S.name || 'Your Event';
 
   document.title = name;
 
@@ -558,7 +545,7 @@ function applySettings() {
   if (heroTag) heroTag.textContent = '🌊 ' + name;
 
   var heroTitle = document.getElementById('heroTitle');
-  if (heroTitle) heroTitle.textContent = name.split(' ')[0].toUpperCase();
+  if (heroTitle) heroTitle.textContent = name.toUpperCase();
 
   var heroSub = document.getElementById('heroSub');
   if (heroSub) heroSub.textContent = name + ' · ' + (S.location || 'Venue TBA');
@@ -599,9 +586,26 @@ function applyPrices() {
 
 function applyLineup() {
   var el = document.getElementById('lineupGrid');
-  if (!el || !LINEUP.length) return;
+  var hint = document.getElementById('lineupHint');
+  if (!el) return;
+
+  if (!LINEUP.length) {
+    // Show 3 TBA placeholder cards
+    var icons = ['🎧','🎵','🔊'];
+    el.innerHTML = icons.map(function(icon, i) {
+      return '<div class="dj-card">' +
+        '<div class="dj-avatar">' + icon + '</div>' +
+        '<div class="dj-name">TBA</div>' +
+        '<div class="dj-genre">Coming Soon</div>' +
+        '<div class="dj-time">—</div>' +
+        '</div>';
+    }).join('');
+    if (hint) hint.style.display = 'block';
+    return;
+  }
+
+  if (hint) hint.style.display = 'none';
   var icons = ['🎧','🎵','🔊','🎤','🎶'];
-  // Pulsea saves {name, time}; old format used {dj_name, genre, time_slot}
   el.innerHTML = LINEUP.map(function(dj, i) {
     return '<div class="dj-card">' +
       '<div class="dj-avatar">' + icons[i % icons.length] + '</div>' +
@@ -615,15 +619,33 @@ function applyLineup() {
 function applyGallery(data) {
   var el = document.getElementById('galleryGrid');
   if (!el) return;
-  // Collect the three image slots uploaded from Pulsea admin
-  var photos = [];
-  if (data && data.img_banner)  photos.push(data.img_banner);
-  if (data && data.img_flyer)   photos.push(data.img_flyer);
-  if (data && data.img_gallery) photos.push(data.img_gallery);
-  if (!photos.length) return; // keep placeholder cells if no images uploaded yet
-  el.innerHTML = photos.map(function(url, i) {
+
+  // Collect all 5 image slots in order
+  var slots = [
+    { url: data && data.img_banner,  label: 'Event Banner',  icon: '🌊', caption: 'Main Visual' },
+    { url: data && data.img_flyer,   label: 'Event Flyer',   icon: '🎟️', caption: 'Flyer'       },
+    { url: data && data.img_gallery, label: 'Gallery Photo', icon: '📸', caption: 'The Vibe'    },
+    { url: data && data.img_slide4,  label: 'Gallery Photo', icon: '🥂', caption: 'Moments'     },
+    { url: data && data.img_slide5,  label: 'Gallery Photo', icon: '🌙', caption: 'Night Vibes' },
+  ];
+
+  // Only replace the grid if at least one image is uploaded
+  var hasAny = slots.some(function(s) { return !!s.url; });
+  if (!hasAny) return; // keep the placeholder cells
+
+  el.innerHTML = slots.map(function(s, i) {
+    if (s.url) {
+      return '<div class="vibe-cell' + (i === 0 ? ' tall' : '') + '">' +
+        '<img src="' + s.url + '" style="width:100%;height:100%;object-fit:cover;min-height:200px;border-radius:16px;" />' +
+        '<div class="vibe-overlay"><span class="vibe-caption">' + s.caption + '</span></div>' +
+        '</div>';
+    }
+    // Empty slot — show placeholder so layout stays intact
     return '<div class="vibe-cell' + (i === 0 ? ' tall' : '') + '">' +
-      '<img src="' + url + '" style="width:100%;height:100%;object-fit:cover;min-height:200px;border-radius:16px;" />' +
+      '<div class="vibe-placeholder">' +
+      '<div class="v-icon">' + s.icon + '</div>' +
+      '<div class="v-text">' + s.label + '</div>' +
+      '</div>' +
       '</div>';
   }).join('');
 }
@@ -704,7 +726,7 @@ async function submitRSVP() {
 var EDGE_URL = 'https://tyxlkgxbycugixieofsn.supabase.co/functions/v1/send-whatsapp';
 
 async function completeRegistration(name, phone, ticketType, ticketPrice, extras, note, ref) {
-  var eventName  = S.name || 'SPLASH';
+  var eventName  = S.name || 'Your Event';
   // Cryptographically secure ticket code
   var arr = new Uint8Array(5);
   crypto.getRandomValues(arr);
