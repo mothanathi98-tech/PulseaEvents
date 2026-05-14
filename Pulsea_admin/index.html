@@ -920,17 +920,16 @@ async function saveSettings() {
       pubPayload.countdown_target = payload.countdown_target;
     }
 
+    // FIX: Always include dj_lineup in the public_event payload directly
+    // The RPC was silently failing — jsonb column needs a JS array, not a JSON string
+    pubPayload.dj_lineup = Array.isArray(djLineup) ? djLineup : [];
+
     const { error: pubErr } = await sb.from("public_event").upsert(pubPayload);
 
     if (pubErr) {
       console.error("public_event sync error:", pubErr);
       showToast("Saved to admin ✅ but Splash sync failed: " + pubErr.message, "error");
     } else {
-      // Save dj_lineup via RPC — bypasses schema cache entirely
-      const { error: djErr } = await sb.rpc("update_public_event_lineup", {
-        p_lineup: JSON.stringify(Array.isArray(djLineup) ? djLineup : [])
-      });
-      if (djErr) console.warn("DJ lineup RPC (non-fatal):", djErr.message);
       showToast("Settings saved ✅");
     }
 
@@ -1126,13 +1125,16 @@ async function addDJ() {
   if (djLineup.length >= 50) return showToast("Maximum 50 DJs reached", "error");
   djLineup.push({ name, time });
 
-  // Save only the DJ lineup column — don't blast the full settings payload
+  // Save to event_settings
   const { error } = await sb.from("event_settings")
     .upsert({ id: 1, dj_lineup: djLineup });
   if (error) { showToast("Failed to save DJ", "error"); djLineup.pop(); return; }
 
-  // Sync to public_event so Splash sees the new lineup immediately
-  await sb.from("public_event").upsert({ id: 1, dj_lineup: djLineup });
+  // FIX: Directly upsert dj_lineup as a JS array to public_event
+  // The RPC was silently failing due to JSON string vs jsonb type mismatch
+  const { error: pubErr } = await sb.from("public_event")
+    .upsert({ id: 1, dj_lineup: djLineup });
+  if (pubErr) console.warn("public_event DJ sync failed:", pubErr.message);
 
   document.getElementById("djName").value = "";
   document.getElementById("djTime").value = "";
@@ -1145,7 +1147,10 @@ async function removeDJ(i) {
   const { error } = await sb.from("event_settings")
     .upsert({ id: 1, dj_lineup: djLineup });
   if (error) { showToast("Failed to remove DJ", "error"); return; }
-  await sb.from("public_event").upsert({ id: 1, dj_lineup: djLineup });
+  // FIX: Direct upsert, not RPC
+  const { error: pubErr } = await sb.from("public_event")
+    .upsert({ id: 1, dj_lineup: djLineup });
+  if (pubErr) console.warn("public_event DJ sync failed:", pubErr.message);
   renderDJList();
   showToast("DJ removed");
 }

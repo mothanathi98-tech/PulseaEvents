@@ -501,11 +501,12 @@ async function loadSplashData() {
   S.time     = data.time || '';
   S.location = data.location || '';
 
-  S.price_early   = data.price_early   != null ? data.price_early   : '';
-  S.price_general = data.price_general != null ? data.price_general : '';
-  S.price_vip     = data.price_vip     != null ? data.price_vip     : '';
+  S.price_early   = data.price_early   != null ? data.price_early   : null;
+  S.price_general = data.price_general != null ? data.price_general : null;
+  S.price_vip     = data.price_vip     != null ? data.price_vip     : null;
 
-  S.organiser_wa = data.organiser_wa || '';
+  S.organiser_wa     = data.organiser_wa     || '';
+  S.countdown_target = data.countdown_target || null;
 
   LINEUP = Array.isArray(data.dj_lineup) ? data.dj_lineup : [];
 
@@ -564,23 +565,23 @@ function applySettings() {
 }
 
 function applyPrices() {
-  var early   = S.price_early   ? 'R' + S.price_early   : 'R80';
-  var general = S.price_general ? 'R' + S.price_general : 'R120';
-  var vip     = S.price_vip     ? 'R' + S.price_vip     : 'R200';
+  var early   = S.price_early   != null ? 'R' + S.price_early   : '—';
+  var general = S.price_general != null ? 'R' + S.price_general : '—';
+  var vip     = S.price_vip     != null ? 'R' + S.price_vip     : '—';
   var pEarly   = document.getElementById('priceEarlyDisplay');
   var pGeneral = document.getElementById('priceGeneralDisplay');
   var pVip     = document.getElementById('priceVipDisplay');
   if (pEarly)   pEarly.textContent   = early;
   if (pGeneral) pGeneral.textContent = general;
   if (pVip)     pVip.textContent     = vip;
-  // Also update RSVP select options
+  // Also update RSVP select options — only show options with real prices
   var sel = document.getElementById('fTicket');
   if (sel) {
-    sel.innerHTML =
-      '<option value="">Select ticket type</option>' +
-      '<option value="Early Bird – ' + early + '">🔥 Early Bird – ' + early + '</option>' +
-      '<option value="General – ' + general + '">🌊 General – ' + general + '</option>' +
-      '<option value="VIP – ' + vip + '">👑 VIP – ' + vip + '</option>';
+    var opts = '<option value="">Select ticket type</option>';
+    if (S.price_early   != null) opts += '<option value="Early Bird – ' + early   + '">🔥 Early Bird – ' + early   + '</option>';
+    if (S.price_general != null) opts += '<option value="General – '    + general + '">🌊 General – '    + general + '</option>';
+    if (S.price_vip     != null) opts += '<option value="VIP – '        + vip     + '">👑 VIP – '        + vip     + '</option>';
+    sel.innerHTML = opts;
   }
 }
 
@@ -652,10 +653,9 @@ function applyGallery(data) {
 
 // ── COUNTDOWN ────────────────────────────────────────────────────────────────
 function startCountdown() {
-  // Build event date from settings (ev_day is a text string so we try to parse it)
-  // Fallback to a far future date so it doesn't show 00:00:00:00
-  var dateStr = S.date || null; // optional ISO date in settings
-  var eventDate = dateStr ? new Date(dateStr) : new Date(Date.now() + 30 * 86400000);
+  // Prefer countdown_target (precise timestamp) → fall back to ev_date → 30 days out
+  var rawTarget = S.countdown_target || S.date || null;
+  var eventDate = rawTarget ? new Date(rawTarget) : new Date(Date.now() + 30 * 86400000);
 
   function update() {
     var diff = eventDate - new Date();
