@@ -14,6 +14,7 @@ interface Payload {
   phone:       string;   // "0821234567" or "27821234567"
   name:        string;
   code:        string;
+  ticket_url?: string;   // full URL to ticket.html?code=...
   ticket_type: string;
   event_name:  string;
   price?:      string | number;
@@ -54,7 +55,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Invalid JSON body" }, 400);
   }
 
-  const { phone, name, code, ticket_type, event_name, price, plus_ones } = body;
+  const { phone, name, code, ticket_url, ticket_type, event_name, price, plus_ones } = body;
 
   if (!phone || !name || !code) {
     return json({ error: "Missing required fields: phone, name, code" }, 400);
@@ -88,6 +89,7 @@ Deno.serve(async (req: Request) => {
   // ── BUILD MESSAGE ─────────────────────────────────────────────────────────
   const extras = plus_ones && plus_ones > 0 ? `\n👥 *Plus Ones:* ${plus_ones}` : "";
   const priceStr = displayPrice ? `\n💰 *Paid:* ${displayPrice}` : "";
+  const linkStr  = ticket_url   ? `\n\n🔗 *Your Ticket & QR Code:*\n${ticket_url}` : "";
 
   const messageText =
     `🎟️ *TICKET CONFIRMED — ${(event_name || "SPLASH").toUpperCase()}*\n\n` +
@@ -96,7 +98,8 @@ Deno.serve(async (req: Request) => {
     `🔑 *Your Code:* \`${code}\`` +
     priceStr +
     extras +
-    `\n\n_Present this code at the entrance. Screenshot this message._\n\n` +
+    linkStr +
+    `\n\n_Screenshot this message or open the link above to view your QR code. Show it at the door._\n\n` +
     `*Powered by PULSEA™*`;
 
   // ── CALL META WHATSAPP CLOUD API ──────────────────────────────────────────

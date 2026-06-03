@@ -51,7 +51,7 @@
 <h4 id="counter" style="margin-top:10px;color:#aaa;">Checked in: 0</h4>
 
 <!-- FIX 4: Pinned html5-qrcode to stable version 2.3.8 -->
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
 <!-- FIX 1: Pinned Supabase to v2 so it never silently breaks -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -64,8 +64,8 @@ if (location.protocol !== "https:" && location.hostname !== "localhost" && locat
 }
 
 const sb = supabase.createClient(
-  "https://tyxlkgxbycugixieofsn.supabase.co",
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5eGxrZ3hieWN1Z2l4aWVvZnNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYwNTM4OTQsImV4cCI6MjA5MTYyOTg5NH0.svSw7UlQJwmJPD-eH5HFnBD0gBTTvXTJiPGGAh3EUPM"
+  "https://rvqbkrphjxiioahdsrgm.supabase.co",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haGRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM"
 );
 
 const resultEl = document.getElementById("result");

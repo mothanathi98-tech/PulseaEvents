@@ -223,9 +223,15 @@
 // ─────────────────────────────
 // SUPABASE
 // ─────────────────────────────
-const SUPA_URL = "https://tyxlkgxbycugixieofsn.supabase.co";
-const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5eGxrZ3hieWN1Z2l4aWVvZnNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYwNTM4OTQsImV4cCI6MjA5MTYyOTg5NH0.svSw7UlQJwmJPD-eH5HFnBD0gBTTvXTJiPGGAh3EUPM";
+const SUPA_URL = "https://rvqbkrphjxiioahdsrgm.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haGRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM";
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+// ─────────────────────────────
+// STORAGE — single source of truth for bucket name
+// If you rename the bucket in Supabase, change only this line
+// ─────────────────────────────
+const STORAGE_BUCKET = "event-images";
 
 // ─────────────────────────────
 // STATE
@@ -267,7 +273,7 @@ async function verifyRoleFromServer(userId) {
 // ─────────────────────────────
 // WHATSAPP
 // ─────────────────────────────
-const EDGE_URL = "https://tyxlkgxbycugixieofsn.supabase.co/functions/v1/send-whatsapp";
+const EDGE_URL = "https://rvqbkrphjxiioahdsrgm.supabase.co/functions/v1/send-whatsapp";
 let WHATSAPP_ENABLED = false;
 
 async function checkWhatsAppAvailable() {
@@ -282,7 +288,7 @@ async function checkWhatsAppAvailable() {
 async function sendTicketWhatsApp(guestId) {
   const { data: g } = await sb.from("guests").select("*").eq("id", guestId).maybeSingle();
   if (!g) { showToast("Guest not found", "error"); return; }
-  const { data: ev } = await sb.from("event_settings").select("ev_name").limit(1).maybeSingle();
+  const { data: ev } = await sb.from("event_settings").select("ev_name").eq("id", 1).maybeSingle();
   const btn = document.getElementById("wa-btn-" + guestId);
   if (btn) { btn.textContent = "⏳"; btn.disabled = true; }
   try {
@@ -390,6 +396,11 @@ function renderTabs() {
   document.querySelectorAll(".tab").forEach(tab => {
     tab.addEventListener("click", () => {
       if (activeTab === "scanner") stopScanner();
+      // Clean up analytics realtime when leaving that tab
+      if (activeTab === "analytics" && analyticsChannel) {
+        sb.removeChannel(analyticsChannel);
+        analyticsChannel = null;
+      }
       activeTab = tab.dataset.tab;
       renderTabs();
     });
@@ -569,7 +580,7 @@ async function manualCheckIn(id, name) {
 // ─────────────────────────────
 async function renderAnalytics() {
   // Pull live prices from event_settings — not hardcoded
-  const { data: ev }     = await sb.from("event_settings").select("*").limit(1).maybeSingle();
+  const { data: ev }     = await sb.from("event_settings").select("*").eq("id", 1).maybeSingle();
   const { data: guests } = await sb.from("guests").select("*");
 
   const prices = {
@@ -714,6 +725,17 @@ async function renderAnalytics() {
     <button class="btn btn-ghost" style="width:100%;" id="refreshAnalyticsBtn">🔄 Refresh</button>
   `;
   document.getElementById("refreshAnalyticsBtn").addEventListener("click", renderAnalytics);
+
+  // ── REALTIME: auto-refresh analytics whenever any guest row changes ──
+  // This means the moment a scan checks someone in, analytics updates live
+  if (!analyticsChannel) {
+    analyticsChannel = sb.channel("analytics-guests")
+      .on("postgres_changes", { event: "*", schema: "public", table: "guests" }, () => {
+        // Only re-render if we're still on the analytics tab
+        if (activeTab === "analytics") renderAnalytics();
+      })
+      .subscribe();
+  }
 }
 
 // ─────────────────────────────
@@ -879,10 +901,14 @@ async function saveSettings() {
       if (col in existingRow) payload[col] = existingRow[col] || null;
     });
 
-    // Optional countdown_target — only include if column exists
-    if ("countdown_target" in existingRow) {
-      const cdRaw = document.getElementById("sCountdown")?.value || "";
-      payload.countdown_target = cdRaw ? new Date(cdRaw).toISOString() : null;
+    // Countdown — always attempt to save. If the column doesn't exist yet,
+    // Supabase will error on the main upsert below and we show the message.
+    // Once you run the ALTER TABLE SQL, this works automatically.
+    const cdRaw = document.getElementById("sCountdown")?.value || "";
+    if (cdRaw) {
+      payload.countdown_target = new Date(cdRaw).toISOString();
+    } else if ("countdown_target" in existingRow) {
+      payload.countdown_target = existingRow.countdown_target || null;
     }
 
     const { error } = await sb.from("event_settings").upsert(payload);
@@ -916,13 +942,10 @@ async function saveSettings() {
     imgCols.forEach(col => {
       if (col in existingPub) pubPayload[col] = existingRow[col] || null;
     });
-    if ("countdown_target" in existingPub && payload.countdown_target !== undefined) {
+    // Always sync countdown_target — column exists in public_event after ALTER TABLE
+    if (payload.countdown_target !== undefined) {
       pubPayload.countdown_target = payload.countdown_target;
     }
-
-    // FIX: Always include dj_lineup in the public_event payload directly
-    // The RPC was silently failing — jsonb column needs a JS array, not a JSON string
-    pubPayload.dj_lineup = Array.isArray(djLineup) ? djLineup : [];
 
     const { error: pubErr } = await sb.from("public_event").upsert(pubPayload);
 
@@ -930,6 +953,11 @@ async function saveSettings() {
       console.error("public_event sync error:", pubErr);
       showToast("Saved to admin ✅ but Splash sync failed: " + pubErr.message, "error");
     } else {
+      // Save dj_lineup via RPC — bypasses schema cache entirely
+      const { error: djErr } = await sb.rpc("update_public_event_lineup", {
+        p_lineup: JSON.stringify(Array.isArray(djLineup) ? djLineup : [])
+      });
+      if (djErr) console.warn("DJ lineup RPC (non-fatal):", djErr.message);
       showToast("Settings saved ✅");
     }
 
@@ -978,7 +1006,11 @@ async function uploadEventImage(slot, input) {
   if (previewEl)   previewEl.style.opacity   = "0.4";
 
   const ext      = file.name.split(".").pop().toLowerCase();
-  const fileName = `event_${slot}.${ext}`;
+  // Unique suffix prevents collision if two admins upload simultaneously.
+  // The slot prefix (banner/flyer/etc.) stays consistent so loadSettingsIntoForm
+  // can still list the correct image after a page refresh.
+  const uid      = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const fileName = `event_${slot}_${uid}.${ext}`;
 
   try {
     // Get session token
@@ -991,57 +1023,59 @@ async function uploadEventImage(slot, input) {
       return;
     }
 
-    // ── SENIOR DEV NOTE ─────────────────────────────────────────────────────
-    // Raw fetch to /storage/v1/object/... with POST is unreliable — the correct
-    // REST method for upsert is PUT, and the SDK handles all the edge cases.
-    // We set the auth header on the client directly so the SDK uses it.
-    // This is the definitive fix for "bucket not found" when the bucket exists.
+    // ── THE REAL FIX ────────────────────────────────────────────────────────
+    // sb.storage.headers does NOT exist in Supabase JS v2 — setting it does nothing.
+    // The SDK storage client picks up the session at createClient() time only.
+    // The correct approach: bypass the SDK for upload, use raw fetch with PUT.
+    // Supabase Storage REST API: PUT /storage/v1/object/{bucket}/{path}
+    // x-upsert: true → overwrites existing file (same as upsert:true in SDK)
     // ────────────────────────────────────────────────────────────────────────
-    sb.storage.headers = {
-      ...sb.storage.headers,
-      Authorization: "Bearer " + sessionData.session.access_token,
-    };
+    const token = sessionData.session.access_token;
+    const uploadUrl = SUPA_URL + "/storage/v1/object/" + STORAGE_BUCKET + "/" + fileName;
 
-    const { error: uploadErr } = await sb.storage
-      .from("event-images")
-      .upload(fileName, file, { upsert: true, contentType: file.type });
+    const uploadRes = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "apikey": SUPA_KEY,
+        "Content-Type": file.type,
+        "x-upsert": "true",
+      },
+      body: file,
+    });
 
-    if (uploadErr) {
-      // If bucket truly doesn't exist, give a clear actionable message
-      const msg = uploadErr.message || "";
-      if (msg.includes("Bucket not found") || msg.includes("bucket") || uploadErr.statusCode === 404) {
-        showToast("Bucket missing — create 'event-images' in Supabase → Storage → New Bucket (set Public ON)", "error");
-      } else {
-        showToast("Upload failed: " + msg, "error");
-      }
+    if (!uploadRes.ok) {
+      let errMsg = "HTTP " + uploadRes.status;
+      try {
+        const errJson = await uploadRes.json();
+        errMsg = errJson.message || errJson.error || errMsg;
+      } catch(_) {}
+      // Log the raw response so we can see exactly what Supabase says
+      console.error("Storage upload failed:", uploadRes.status, errMsg);
+      showToast("Upload failed: " + errMsg, "error");
       if (uploadingEl) uploadingEl.style.display = "none";
       if (previewEl)   previewEl.style.opacity   = "1";
       input.value = "";
       return;
     }
 
-    // Get public URL (no cache-bust needed — SDK returns stable URL)
-    const { data: urlData } = sb.storage.from("event-images").getPublicUrl(fileName);
-    const publicUrl = urlData.publicUrl + "?v=" + Date.now();
+    const publicUrl = SUPA_URL + "/storage/v1/object/public/" + STORAGE_BUCKET + "/" + fileName + "?v=" + Date.now();
 
     // Map slot → DB column name
     const fieldMap = { banner:"img_banner", flyer:"img_flyer", gallery:"img_gallery", slide4:"img_slide4", slide5:"img_slide5" };
     const field = fieldMap[slot] || ("img_" + slot);
 
-    // Probe both tables to confirm column exists before writing
-    const { data: esProbe } = await sb.from("event_settings").select("id").eq("id",1).maybeSingle();
-    const { data: esRow }   = esProbe ? await sb.from("event_settings").select(field).eq("id",1).maybeSingle().catch(()=>({data:null})) : {data:null};
-
-    if (esRow !== null) {
+    // Save URL to event_settings
+    try {
       const { error: settingsErr } = await sb.from("event_settings").upsert({ id: 1, [field]: publicUrl });
       if (settingsErr) console.warn("event_settings image save:", settingsErr.message);
-    }
+    } catch(e) { console.warn("event_settings image save exception:", e.message); }
 
-    const { data: peRow } = await sb.from("public_event").select(field).eq("id",1).maybeSingle().catch(()=>({data:null}));
-    if (peRow !== null) {
+    // Sync URL to public_event
+    try {
       const { error: pubErr } = await sb.from("public_event").upsert({ id: 1, [field]: publicUrl });
       if (pubErr) console.warn("public_event image save:", pubErr.message);
-    }
+    } catch(e) { console.warn("public_event image save exception:", e.message); }
 
     if (previewEl) {
       previewEl.style.opacity = "1";
@@ -1063,7 +1097,7 @@ async function uploadEventImage(slot, input) {
 // LOAD SETTINGS INTO FORM
 // ─────────────────────────────
 async function loadSettingsIntoForm() {
-  const { data } = await sb.from("event_settings").select("*").limit(1).maybeSingle();
+  const { data } = await sb.from("event_settings").select("*").eq("id", 1).maybeSingle();
   if (!data) return;
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
   set("sName", data.ev_name); set("sDate", data.ev_date); set("sTime", data.ev_time);
@@ -1095,7 +1129,7 @@ async function loadSettingsIntoForm() {
 let djLineup = [];
 
 async function loadDJLineup() {
-  const { data } = await sb.from("event_settings").select("dj_lineup").limit(1).maybeSingle();
+  const { data } = await sb.from("event_settings").select("dj_lineup").eq("id", 1).maybeSingle();
   djLineup = data?.dj_lineup || [];
   renderDJList();
 }
@@ -1125,16 +1159,13 @@ async function addDJ() {
   if (djLineup.length >= 50) return showToast("Maximum 50 DJs reached", "error");
   djLineup.push({ name, time });
 
-  // Save to event_settings
+  // Save only the DJ lineup column — don't blast the full settings payload
   const { error } = await sb.from("event_settings")
     .upsert({ id: 1, dj_lineup: djLineup });
   if (error) { showToast("Failed to save DJ", "error"); djLineup.pop(); return; }
 
-  // FIX: Directly upsert dj_lineup as a JS array to public_event
-  // The RPC was silently failing due to JSON string vs jsonb type mismatch
-  const { error: pubErr } = await sb.from("public_event")
-    .upsert({ id: 1, dj_lineup: djLineup });
-  if (pubErr) console.warn("public_event DJ sync failed:", pubErr.message);
+  // Sync to public_event so Splash sees the new lineup immediately
+  await sb.from("public_event").upsert({ id: 1, dj_lineup: djLineup });
 
   document.getElementById("djName").value = "";
   document.getElementById("djTime").value = "";
@@ -1147,10 +1178,7 @@ async function removeDJ(i) {
   const { error } = await sb.from("event_settings")
     .upsert({ id: 1, dj_lineup: djLineup });
   if (error) { showToast("Failed to remove DJ", "error"); return; }
-  // FIX: Direct upsert, not RPC
-  const { error: pubErr } = await sb.from("public_event")
-    .upsert({ id: 1, dj_lineup: djLineup });
-  if (pubErr) console.warn("public_event DJ sync failed:", pubErr.message);
+  await sb.from("public_event").upsert({ id: 1, dj_lineup: djLineup });
   renderDJList();
   showToast("DJ removed");
 }
@@ -1159,7 +1187,7 @@ async function removeDJ(i) {
 // EVENT SETTINGS BANNER
 // ─────────────────────────────
 async function loadEventSettings() {
-  const { data } = await sb.from("event_settings").select("*").limit(1).maybeSingle();
+  const { data } = await sb.from("event_settings").select("*").eq("id", 1).maybeSingle();
   if (!data) return;
   document.getElementById("bannerDay").textContent      = data.ev_date     || "—";
   document.getElementById("bannerTime").textContent     = data.ev_time     || "—";
@@ -1212,6 +1240,7 @@ async function addGuest() {
 // LOAD GUESTS
 // ─────────────────────────────
 let guestsChannel = null;
+let analyticsChannel = null;
 
 async function loadGuests(filter = "all", search = "") {
   let query = sb.from("guests").select("id, name, phone, ticket_type, code, plus_ones, checked_in").order("created_at", { ascending: false });
@@ -1388,7 +1417,8 @@ async function logout() {
   if (!confirm("Logout?")) return;
   await sb.auth.signOut();
   sessionStorage.clear();
-  if (guestsChannel) { sb.removeChannel(guestsChannel); guestsChannel = null; }
+  if (guestsChannel)   { sb.removeChannel(guestsChannel);   guestsChannel   = null; }
+  if (analyticsChannel) { sb.removeChannel(analyticsChannel); analyticsChannel = null; }
   state.user = null; state.role = null; state.isAuthenticated = false;
   document.getElementById("loginPw").value = "";
   document.getElementById("loginError").textContent = "";
