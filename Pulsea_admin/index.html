@@ -7,6 +7,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script type="module" src="lib/admin-bootstrap.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root {
@@ -223,7 +224,7 @@
 // ─────────────────────────────
 // SUPABASE
 // ─────────────────────────────
-const SUPA_URL = "https://rvqbkrphjxiioahdsrgm.supabase.co";
+const SUPA_URL = "https://zmtowqobvcrghtnuossz.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haGRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM";
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
@@ -239,26 +240,8 @@ const STORAGE_BUCKET = "event-images";
 let state = { user: null, role: null, isAuthenticated: false };
 
 // ─────────────────────────────
-// UTILS
+// UTILS — imported from lib/admin-utils.js
 // ─────────────────────────────
-function esc(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-function debounce(fn, delay) {
-  let timer;
-  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); };
-}
-
-// FIX: Cryptographically secure unique code — no collision risk
-function generateCode() {
-  const arr = new Uint8Array(5);
-  crypto.getRandomValues(arr);
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return "PS" + Array.from(arr).map(b => chars[b % chars.length]).join("");
-}
 
 // ─────────────────────────────
 // SECURITY: Server-side role verification
@@ -273,7 +256,7 @@ async function verifyRoleFromServer(userId) {
 // ─────────────────────────────
 // WHATSAPP
 // ─────────────────────────────
-const EDGE_URL = "https://rvqbkrphjxiioahdsrgm.supabase.co/functions/v1/send-whatsapp";
+const EDGE_URL = "https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp";
 let WHATSAPP_ENABLED = false;
 
 async function checkWhatsAppAvailable() {
@@ -981,24 +964,16 @@ async function uploadEventImage(slot, input) {
   const file = input.files[0];
   if (!file) return;
 
-  // Validate file type
-  const allowed = ["image/jpeg", "image/png", "image/webp"];
-  if (!allowed.includes(file.type)) {
-    showToast("Only JPG, PNG or WEBP images allowed", "error");
-    input.value = "";
-    return;
-  }
-
-  // Validate file size (100MB max)
-  if (file.size > 100 * 1024 * 1024) {
-    showToast("Image must be under 100MB", "error");
+  const validation = validateImageFile(file);
+  if (!validation.ok) {
+    if (validation.error === "invalid_type") showToast("Only JPG, PNG or WEBP images allowed", "error");
+    if (validation.error === "too_large") showToast("Image must be under 100MB", "error");
     input.value = "";
     return;
   }
 
   // Map slot name → element ID suffix (slide4 → "Slide4" etc)
-  const capMap = { banner:"Banner", flyer:"Flyer", gallery:"Gallery", slide4:"Slide4", slide5:"Slide5" };
-  const cap         = capMap[slot] || (slot.charAt(0).toUpperCase() + slot.slice(1));
+  const cap = previewElementSuffix(slot);
   const uploadingEl = document.getElementById("uploading" + cap);
   const previewEl   = document.getElementById("preview"   + cap);
 
@@ -1062,8 +1037,7 @@ async function uploadEventImage(slot, input) {
     const publicUrl = SUPA_URL + "/storage/v1/object/public/" + STORAGE_BUCKET + "/" + fileName + "?v=" + Date.now();
 
     // Map slot → DB column name
-    const fieldMap = { banner:"img_banner", flyer:"img_flyer", gallery:"img_gallery", slide4:"img_slide4", slide5:"img_slide5" };
-    const field = fieldMap[slot] || ("img_" + slot);
+    const field = imageFieldForSlot(slot);
 
     // Save URL to event_settings
     try {
@@ -1155,8 +1129,11 @@ function renderDJList() {
 async function addDJ() {
   const name = document.getElementById("djName").value.trim();
   const time = document.getElementById("djTime").value.trim();
-  if (!name) return showToast("Enter DJ name", "error");
-  if (djLineup.length >= 50) return showToast("Maximum 50 DJs reached", "error");
+  const addCheck = canAddDj(name, djLineup);
+  if (!addCheck.ok) {
+    if (addCheck.error === "missing_name") return showToast("Enter DJ name", "error");
+    if (addCheck.error === "max_reached") return showToast("Maximum 50 DJs reached", "error");
+  }
   djLineup.push({ name, time });
 
   // Save only the DJ lineup column — don't blast the full settings payload

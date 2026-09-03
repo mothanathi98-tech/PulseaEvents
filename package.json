@@ -1,0 +1,13 @@
+{
+  "name": "pulsea",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "happy-dom": "^20.11.2",
+    "vitest": "^3.0.5"
+  }
+}

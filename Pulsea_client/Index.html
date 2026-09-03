@@ -495,16 +495,17 @@ footer{padding:48px 24px;text-align:center;border-top:1px solid var(--border);z-
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="lib/client-bootstrap.js"></script>
 <script>
-var SUPA_URL = 'https://rvqbkrphjxiioahdsrgm.supabase.co';
+var SUPA_URL = 'https://zmtowqobvcrghtnuossz.supabase.co';
 var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haGRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM';
 var sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
 // ── TICKET DELIVERY CONFIG ───────────────────────────────────────────────────
 // Derived from the current origin — works on any Netlify deploy automatically.
-var TICKET_BASE_URL = window.location.origin + '/ticket.html';
+var TICKET_BASE_URL = new URL('ticket.html', window.location.href).href;
 // Email is sent via the send-email Edge Function so the Resend key stays secret.
-var EMAIL_EDGE_URL = 'https://rvqbkrphjxiioahdsrgm.supabase.co/functions/v1/send-email';
+var EMAIL_EDGE_URL = 'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-email';
 // ────────────────────────────────────────────────────────────────────────────
 
 var deliveryMethod = 'wa'; // 'wa' | 'email'
@@ -616,90 +617,30 @@ function applySettings() {
 }
 
 function applyPrices() {
-  var early   = S.price_early   ? 'R' + S.price_early   : 'R80';
-  var general = S.price_general ? 'R' + S.price_general : 'R120';
-  var vip     = S.price_vip     ? 'R' + S.price_vip     : 'R200';
+  var prices = formatDisplayPrices(S);
   var pEarly   = document.getElementById('priceEarlyDisplay');
   var pGeneral = document.getElementById('priceGeneralDisplay');
   var pVip     = document.getElementById('priceVipDisplay');
-  if (pEarly)   pEarly.textContent   = early;
-  if (pGeneral) pGeneral.textContent = general;
-  if (pVip)     pVip.textContent     = vip;
-  // Also update RSVP select options
+  if (pEarly)   pEarly.textContent   = prices.early;
+  if (pGeneral) pGeneral.textContent = prices.general;
+  if (pVip)     pVip.textContent     = prices.vip;
   var sel = document.getElementById('fTicket');
-  if (sel) {
-    sel.innerHTML =
-      '<option value="">Select ticket type</option>' +
-      '<option value="Early Bird – ' + early + '">🔥 Early Bird – ' + early + '</option>' +
-      '<option value="General – ' + general + '">🌊 General – ' + general + '</option>' +
-      '<option value="VIP – ' + vip + '">👑 VIP – ' + vip + '</option>';
-  }
+  if (sel) sel.innerHTML = buildTicketSelectHtml(prices);
 }
 
 function applyLineup() {
   var el = document.getElementById('lineupGrid');
   var hint = document.getElementById('lineupHint');
   if (!el) return;
-
-  if (!LINEUP.length) {
-    // Show 3 TBA placeholder cards
-    var icons = ['🎧','🎵','🔊'];
-    el.innerHTML = icons.map(function(icon, i) {
-      return '<div class="dj-card">' +
-        '<div class="dj-avatar">' + icon + '</div>' +
-        '<div class="dj-name">TBA</div>' +
-        '<div class="dj-genre">Coming Soon</div>' +
-        '<div class="dj-time">—</div>' +
-        '</div>';
-    }).join('');
-    if (hint) hint.style.display = 'block';
-    return;
-  }
-
-  if (hint) hint.style.display = 'none';
-  var icons = ['🎧','🎵','🔊','🎤','🎶'];
-  el.innerHTML = LINEUP.map(function(dj, i) {
-    return '<div class="dj-card">' +
-      '<div class="dj-avatar">' + icons[i % icons.length] + '</div>' +
-      '<div class="dj-name">' + (dj.name || dj.dj_name || 'TBA') + '</div>' +
-      '<div class="dj-genre">' + (dj.genre || 'DJ Set') + '</div>' +
-      '<div class="dj-time">' + (dj.time || dj.time_slot || 'Time TBA') + '</div>' +
-      '</div>';
-  }).join('');
+  el.innerHTML = renderLineupHtml(LINEUP);
+  if (hint) hint.style.display = LINEUP.length ? 'none' : 'block';
 }
 
 function applyGallery(data) {
   var el = document.getElementById('galleryGrid');
   if (!el) return;
-
-  // Collect all 5 image slots in order
-  var slots = [
-    { url: data && data.img_banner,  label: 'Event Banner',  icon: '🌊', caption: 'Main Visual' },
-    { url: data && data.img_flyer,   label: 'Event Flyer',   icon: '🎟️', caption: 'Flyer'       },
-    { url: data && data.img_gallery, label: 'Gallery Photo', icon: '📸', caption: 'The Vibe'    },
-    { url: data && data.img_slide4,  label: 'Gallery Photo', icon: '🥂', caption: 'Moments'     },
-    { url: data && data.img_slide5,  label: 'Gallery Photo', icon: '🌙', caption: 'Night Vibes' },
-  ];
-
-  // Only replace the grid if at least one image is uploaded
-  var hasAny = slots.some(function(s) { return !!s.url; });
-  if (!hasAny) return; // keep the placeholder cells
-
-  el.innerHTML = slots.map(function(s, i) {
-    if (s.url) {
-      return '<div class="vibe-cell' + (i === 0 ? ' tall' : '') + '">' +
-        '<img src="' + s.url + '" style="width:100%;height:100%;object-fit:cover;min-height:200px;border-radius:16px;" />' +
-        '<div class="vibe-overlay"><span class="vibe-caption">' + s.caption + '</span></div>' +
-        '</div>';
-    }
-    // Empty slot — show placeholder so layout stays intact
-    return '<div class="vibe-cell' + (i === 0 ? ' tall' : '') + '">' +
-      '<div class="vibe-placeholder">' +
-      '<div class="v-icon">' + s.icon + '</div>' +
-      '<div class="v-text">' + s.label + '</div>' +
-      '</div>' +
-      '</div>';
-  }).join('');
+  var html = renderGalleryHtml(buildGallerySlots(data));
+  if (html) el.innerHTML = html;
 }
 
 // ── COUNTDOWN ────────────────────────────────────────────────────────────────
@@ -714,32 +655,19 @@ function startCountdown() {
     secs:  document.getElementById('cd-secs'),
   };
 
-  // Safely resolve the target timestamp
-  var eventMs;
-  try {
-    var raw = S.countdown_target;          // ISO string from Supabase e.g. "2025-04-19T21:00:00+00:00"
-    eventMs = raw ? new Date(raw).getTime() : NaN;
-    if (isNaN(eventMs)) throw new Error('bad date');
-  } catch (_) {
-    // No countdown_target set yet — show 30-day placeholder so page isn't broken
-    eventMs = Date.now() + 30 * 86400000;
-  }
+  var eventMs = resolveCountdownTargetMs(S.countdown_target);
 
   function tick() {
     try {
-      var diff = eventMs - Date.now();
-
-      if (diff <= 0) {
-        // Event is live / past — show zeros and stop
+      var parts = formatCountdownParts(eventMs - Date.now());
+      if (parts.expired) {
         Object.values(cdEl).forEach(function(el) { if (el) el.textContent = '00'; });
         return;
       }
-
-      if (cdEl.days)  cdEl.days.textContent  = String(Math.floor(diff / 86400000)).padStart(2, '0');
-      if (cdEl.hours) cdEl.hours.textContent = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, '0');
-      if (cdEl.mins)  cdEl.mins.textContent  = String(Math.floor((diff % 3600000)  / 60000)).padStart(2, '0');
-      if (cdEl.secs)  cdEl.secs.textContent  = String(Math.floor((diff % 60000)    / 1000)).padStart(2, '0');
-
+      if (cdEl.days)  cdEl.days.textContent  = parts.days;
+      if (cdEl.hours) cdEl.hours.textContent = parts.hours;
+      if (cdEl.mins)  cdEl.mins.textContent  = parts.mins;
+      if (cdEl.secs)  cdEl.secs.textContent  = parts.secs;
       setTimeout(tick, 1000);
     } catch (_) { /* silent — never crash the page */ }
   }
@@ -766,11 +694,9 @@ async function submitRSVP() {
     return; 
   }
 
-  // FIX: Split "General – R120" into clean type "General" and numeric amount 120
-  // so ticket_type stored in DB is always clean and analytics price lookup works
-  var ticketType  = ticketValue.split(/[–-]/)[0].trim(); // "General"
-  var priceMatch  = ticketValue.match(/R\s*(\d+)/i);
-  var ticketPrice = priceMatch ? parseInt(priceMatch[1], 10) : 0; // 120
+  var parsed = parseTicketSelection(ticketValue);
+  var ticketType = parsed.ticketType;
+  var ticketPrice = parsed.ticketPrice;
 
   var btn = document.getElementById('submitBtn');
   var originalText = btn.textContent;
@@ -796,20 +722,16 @@ async function submitRSVP() {
 }
 
 // ── REGISTRATION LOGIC (Runs after Payment) ──────────────────────────────────
-var EDGE_URL = 'https://rvqbkrphjxiioahdsrgm.supabase.co/functions/v1/send-whatsapp';
+var EDGE_URL = 'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp';
 
 async function completeRegistration(name, email, phone, ticketType, ticketPrice, extras, note, ref) {
   var eventName = S.name || 'Your Event';
   var venue     = S.location || 'The Venue';
 
-  // Cryptographically secure ticket code
   var arr = new Uint8Array(5);
   crypto.getRandomValues(arr);
-  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  var ticketCode = "PS" + Array.from(arr).map(function(b) { return chars[b % chars.length]; }).join("");
-
-  // Hosted ticket link — guest opens this to see their QR code
-  var ticketUrl = TICKET_BASE_URL + '?code=' + ticketCode;
+  var ticketCode = generateTicketCode(arr);
+  var ticketUrl = buildTicketUrl(TICKET_BASE_URL, ticketCode);
 
   // A. Save to Supabase
   var guestRow = {
@@ -857,24 +779,7 @@ async function completeRegistration(name, email, phone, ticketType, ticketPrice,
   // C. Update success screen text based on delivery method + result
   var subEl = document.getElementById('formSuccessSub');
   if (subEl) {
-    if (deliveryMethod === 'email') {
-      if (emailOk) {
-        subEl.innerHTML =
-          'Your ticket & QR code has been sent to <strong style="color:#00d4ff">' + email + '</strong>.<br>' +
-          'Check your inbox (and spam just in case).<br><br>' +
-          'See you at ' + eventName + '! 💦🎶';
-      } else {
-        subEl.innerHTML =
-          '⚠️ Email delivery had an issue. Your ticket code is:<br>' +
-          '<strong style="color:#00d4ff;font-family:monospace;letter-spacing:4px">' + ticketCode + '</strong><br><br>' +
-          '<a href="' + ticketUrl + '" target="_blank" style="color:#00d4ff">Tap here to view your QR code 🎟️</a><br><br>' +
-          'Screenshot this or save the link. Show QR at the door.';
-      }
-    } else {
-      subEl.innerHTML =
-        'Your ticket & QR code is on its way to your WhatsApp.<br><br>' +
-        'See you at ' + eventName + '! 💦🎶';
-    }
+    subEl.innerHTML = buildSuccessMessageHtml(deliveryMethod, emailOk, email, ticketCode, ticketUrl, eventName);
   }
 
   setTimeout(function() {
@@ -913,50 +818,14 @@ async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPri
   // Fallback — open wa.me directly if Edge Function failed
   if (!waSent) {
     var orgPhone = (S.organiser_wa || '0670388044').replace(/\D/g, '');
-    var msg =
-      '🎟️ *CONFIRMED: ' + eventName.toUpperCase() + '*\n\n' +
-      '👤 *Guest:* ' + name + '\n' +
-      '🎫 *Ticket:* ' + ticketType + '\n' +
-      '🔑 *Code:* ' + ticketCode + '\n' +
-      '💰 *Paid:* R' + ticketPrice + '\n' +
-      '🔗 *Your Ticket & QR Code:*\n' + ticketUrl + '\n\n' +
-      '_Open the link to view & save your QR code. Show it at the door._' +
-      (note ? '\n📝 ' + note : '') +
-      '\n\n*PULSEA™*';
+    var msg = buildWhatsAppFallbackMessage(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, note);
     window.open('https://wa.me/' + orgPhone + '?text=' + encodeURIComponent(msg), '_blank');
   }
 }
 
 // ── EMAIL DELIVERY (via Resend) ───────────────────────────────────────────────
 async function sendTicketEmail(name, email, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, venue) {
-  var eventShort = eventName.split(' ')[0].toUpperCase();
-  var emailHtml = '\
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#03050e;color:#f0f2ff;padding:0;border-radius:16px;overflow:hidden;">\
-      <div style="background:linear-gradient(135deg,rgba(0,212,255,0.15),rgba(123,97,255,0.15));padding:40px;text-align:center;border-bottom:1px solid rgba(0,212,255,0.15);">\
-        <div style="font-size:32px;letter-spacing:10px;font-weight:900;color:#00d4ff;">' + eventShort + '</div>\
-        <div style="font-size:11px;letter-spacing:4px;color:#6b728a;margin-top:6px;text-transform:uppercase;">Your Ticket Confirmation</div>\
-      </div>\
-      <div style="padding:40px;">\
-        <p style="font-size:16px;color:#f0f2ff;margin:0 0 12px;">Dear ' + name + ',</p>\
-        <p style="font-size:15px;color:#a0a8c0;line-height:1.8;margin:0 0 32px;">Please find below the link to your QR code and unique code for <strong style="color:#00d4ff;">' + eventName + '</strong>. Open it on your phone and present the QR code at the door for entry.</p>\
-        <div style="text-align:center;margin-bottom:32px;">\
-          <a href="' + ticketUrl + '" style="background:linear-gradient(135deg,#00d4ff,#7b61ff);color:#000;text-decoration:none;padding:16px 40px;border-radius:50px;font-weight:800;letter-spacing:2px;font-size:14px;text-transform:uppercase;display:inline-block;">View My Ticket &amp; QR Code 🎟️</a>\
-        </div>\
-        <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(0,212,255,0.2);border-radius:12px;padding:24px;text-align:center;margin-bottom:32px;">\
-          <div style="font-size:10px;letter-spacing:4px;color:#6b728a;text-transform:uppercase;margin-bottom:10px;">Your Unique Code</div>\
-          <div style="font-size:30px;font-weight:900;letter-spacing:8px;color:#00d4ff;font-family:monospace;">' + ticketCode + '</div>\
-          <div style="font-size:12px;color:#6b728a;margin-top:8px;">' + ticketType + ' &nbsp;·&nbsp; R' + ticketPrice + '</div>\
-        </div>\
-        <p style="font-size:13px;color:#6b728a;line-height:1.6;text-align:center;margin-bottom:40px;">If the button above doesn\'t work, copy this link into your browser:<br/><span style="color:#00d4ff;">' + ticketUrl + '</span></p>\
-        <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:24px;">\
-          <p style="font-size:14px;color:#6b728a;margin:0 0 4px;">Groovy Night,</p>\
-          <p style="font-size:15px;color:#f0f2ff;font-weight:700;margin:0;">' + venue + '</p>\
-        </div>\
-      </div>\
-      <div style="background:rgba(0,0,0,0.3);padding:20px;text-align:center;border-top:1px solid rgba(255,255,255,0.05);">\
-        <span style="font-size:10px;letter-spacing:3px;color:rgba(107,114,138,0.6);">POWERED BY </span><span style="font-size:10px;letter-spacing:3px;font-weight:800;color:#00d4ff;">PULSEA™</span>\
-      </div>\
-    </div>';
+  var emailHtml = buildTicketEmailHtml(name, email, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, venue);
 
   try {
     var res = await fetch(EMAIL_EDGE_URL, {

@@ -56,15 +56,21 @@
 <!-- FIX 1: Pinned Supabase to v2 so it never silently breaks -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<script>
+<script type="module">
+import {
+  flashClassForType,
+  formatScanSuccessHtml,
+  formatCheckedInCounter,
+} from "./lib/scanner-utils.js";
+import { shouldShowHttpsWarning } from "./lib/admin-utils.js";
 
 // FIX 5: Detect non-HTTPS environment and warn user
-if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+if (shouldShowHttpsWarning(location.protocol, location.hostname)) {
   document.getElementById("https-warning").style.display = "block";
 }
 
 const sb = supabase.createClient(
-  "https://rvqbkrphjxiioahdsrgm.supabase.co",
+  "https://zmtowqobvcrghtnuossz.supabase.co",
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haGRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM"
 );
 
@@ -111,7 +117,7 @@ async function loadCount() {
     .select("*", { count: "exact", head: true })
     .eq("checked_in", true);
 
-  counterEl.textContent = "Checked in: " + (count || 0);
+  counterEl.textContent = formatCheckedInCounter(count);
 }
 loadCount();
 
@@ -131,21 +137,18 @@ async function onScanSuccess(code) {
       .maybeSingle();
 
     if (error || !data) {
-      resultEl.innerHTML = "❌ Invalid Ticket";
-      flash("error");
+      const formatted = formatScanSuccessHtml(null);
+      resultEl.innerHTML = formatted.html;
+      flash(formatted.tone);
       playError();
       scanningLocked = false;
       return;
     }
 
     if (data.checked_in) {
-      resultEl.innerHTML = `
-        ⚠️ Already Checked In<br><br>
-        <b>${data.name}</b><br>
-        Ticket: ${data.ticket_type}<br>
-        Extras: ${data.plus_ones || 0}
-      `;
-      flash("error");
+      const formatted = formatScanSuccessHtml(data);
+      resultEl.innerHTML = formatted.html;
+      flash(formatted.tone);
       playError();
       scanningLocked = false;
       return;
@@ -158,14 +161,9 @@ async function onScanSuccess(code) {
       .eq("id", data.id);
 
     // 🎉 SUCCESS UI
-    resultEl.innerHTML = `
-      ✅ ENTRY APPROVED<br><br>
-      <b>${data.name}</b><br>
-      Ticket: ${data.ticket_type}<br>
-      Extras: ${data.plus_ones || 0}
-    `;
-
-    flash("success");
+    const formatted = formatScanSuccessHtml({ ...data, checked_in: false });
+    resultEl.innerHTML = formatted.html;
+    flash(formatted.tone);
     playSuccess();
 
     // 🔢 Update counter
@@ -192,13 +190,8 @@ function onScanError(err) {
 
 // 🎨 FLASH EFFECT
 function flash(type) {
-  if (type === "success") {
-    document.body.classList.add("flash-success");
-    setTimeout(() => document.body.classList.remove("flash-success"), 300);
-  } else {
-    document.body.classList.add("flash-error");
-    setTimeout(() => document.body.classList.remove("flash-error"), 300);
-  }
+  document.body.classList.add(flashClassForType(type));
+  setTimeout(() => document.body.classList.remove(flashClassForType(type)), 300);
 }
 
 // 🎥 START CAMERA

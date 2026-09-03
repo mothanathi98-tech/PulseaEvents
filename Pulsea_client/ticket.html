@@ -173,18 +173,29 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
   <button class="save-btn" onclick="window.print()">📥 Save / Print Ticket</button>
 </div>
 
-<script>
-var SUPA_URL = 'https://rvqbkrphjxiioahdsrgm.supabase.co';
+<script type="module">
+import { getQueryParam, buildTicketViewModel } from "./lib/ticket-utils.js";
+
+var SUPA_URL = 'https://zmtowqobvcrghtnuossz.supabase.co';
 var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haGRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM';
 var sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
 function getParam(key) {
-  return new URLSearchParams(window.location.search).get(key);
+  return getQueryParam(window.location.search, key);
 }
 
 function setText(id, val) {
   var el = document.getElementById(id);
   if (el) el.textContent = val || '—';
+}
+
+function getOrCreateFingerprint() {
+  var fp = localStorage.getItem('pulsea_ticket_fp');
+  if (!fp) {
+    fp = crypto.randomUUID();
+    localStorage.setItem('pulsea_ticket_fp', fp);
+  }
+  return fp;
 }
 
 async function loadTicket() {
@@ -194,34 +205,38 @@ async function loadTicket() {
     return;
   }
 
-  // Fetch guest row by code
-  var gRes = await sb.from('guests').select('*').eq('code', code).maybeSingle();
-  if (gRes.error || !gRes.data) {
+  // Fetch guest row by code via get_ticket_by_code — guests has no anon SELECT
+  // policy by design, and the two-argument form activates the existing
+  // check_scan_rate_limit() throttling against code-enumeration attempts.
+  var fingerprint = getOrCreateFingerprint();
+  var gRes = await sb.rpc('get_ticket_by_code', {
+    lookup_code: code,
+    p_scanner_fingerprint: fingerprint
+  });
+  var gRow = Array.isArray(gRes.data) ? gRes.data[0] : gRes.data;
+  if (gRes.error || !gRow) {
     console.error('Ticket fetch error:', gRes.error);
     showState('error');
     return;
   }
 
-  var g = gRes.data;
-
-  // Fetch event settings for date / venue / name
+  var g = gRow;
   var eRes = await sb.from('public_event').select('*').eq('id', 1).maybeSingle();
   var ev = eRes.data || {};
+  var view = buildTicketViewModel(g, ev);
 
-  // Populate ticket
-  var eventName = ev.name || 'SPLASH';
-  setText('tEventName', eventName.split(' ')[0].toUpperCase());
-  setText('tEventLabel', eventName);
-  setText('tGuestName', g.name || 'Guest');
-  setText('tTicketType', g.ticket_type || 'General');
-  setText('tCode', g.code);
-  setText('tDate', ev.date || '—');
-  setText('tVenue', ev.location || '—');
-  setText('tPhone', g.phone || '—');
-  setText('tPlusOnes', g.plus_ones != null ? String(g.plus_ones) : '0');
-  document.title = eventName + ' — ' + (g.name || 'Ticket');
+  setText('tEventName', view.eventLogo);
+  setText('tEventLabel', view.eventLabel);
+  setText('tGuestName', view.guestName);
+  setText('tTicketType', view.ticketType);
+  setText('tCode', view.code);
+  setText('tDate', view.date);
+  setText('tVenue', view.venue);
+  setText('tPhone', view.phone);
+  setText('tPlusOnes', view.plusOnes);
+  document.title = view.pageTitle;
 
-  if (g.checked_in) {
+  if (view.checkedIn) {
     document.getElementById('tCheckedIn').style.display = 'block';
   }
 
