@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Your Ticket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#03050e;--surface:#080c1a;--card:#0d1124;--border:rgba(0,212,255,.12);
+  --accent:#00d4ff;--accent2:#7b61ff;--success:#00e676;--danger:#ff4d6d;
+  --text:#f0f2ff;--muted:#6b728a;
+  --font-display:'Black Ops One',cursive;--font-body:'Syne',sans-serif;
+}
+html,body{min-height:100vh;background:var(--bg);color:var(--text);font-family:var(--font-body);display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+
+/* noise texture */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:.5}
+
+/* orbs */
+.orb{position:fixed;border-radius:50%;pointer-events:none;z-index:0}
+.orb1{width:500px;height:500px;background:radial-gradient(circle,rgba(0,212,255,.12) 0%,transparent 70%);top:-200px;right:-200px;animation:drift1 12s ease-in-out infinite}
+.orb2{width:400px;height:400px;background:radial-gradient(circle,rgba(123,97,255,.1) 0%,transparent 70%);bottom:-150px;left:-150px;animation:drift2 15s ease-in-out infinite}
+@keyframes drift1{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,-20px)}}
+@keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-20px,30px)}}
+
+/* page wrapper */
+.page{position:relative;z-index:1;width:100%;max-width:480px;padding:32px 20px 60px;display:flex;flex-direction:column;align-items:center;gap:0}
+
+/* header */
+.t-header{text-align:center;margin-bottom:32px;animation:fadeUp .5s .1s both}
+.t-logo{font-family:var(--font-display);font-size:14px;letter-spacing:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+.t-poweredby{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase}
+
+/* main ticket card */
+.ticket{width:100%;background:var(--card);border:1px solid rgba(0,212,255,.2);border-radius:24px;overflow:hidden;box-shadow:0 24px 80px rgba(0,212,255,.08);animation:fadeUp .5s .2s both}
+
+.ticket-top{background:linear-gradient(135deg,rgba(0,212,255,.12),rgba(123,97,255,.12));padding:28px 28px 24px;border-bottom:1px dashed rgba(0,212,255,.15);position:relative}
+.ticket-event{font-size:11px;font-weight:700;letter-spacing:4px;color:var(--accent);text-transform:uppercase;margin-bottom:6px}
+.ticket-name{font-family:var(--font-display);font-size:28px;letter-spacing:3px;line-height:1.1;margin-bottom:4px}
+.ticket-type-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--accent2);background:rgba(123,97,255,.12);border:1px solid rgba(123,97,255,.25);border-radius:50px;padding:5px 14px;text-transform:uppercase}
+
+/* tear line */
+.tear-line{height:1px;background:repeating-linear-gradient(90deg,transparent,transparent 8px,rgba(0,212,255,.15) 8px,rgba(0,212,255,.15) 16px);margin:0}
+.tear-dots{display:flex;justify-content:space-between;padding:0 -1px;margin-top:-8px;margin-bottom:-8px;position:relative;z-index:2}
+.tear-dot{width:16px;height:16px;border-radius:50%;background:var(--bg);border:1px solid rgba(0,212,255,.15);flex-shrink:0;margin-top:0}
+
+/* qr section */
+.ticket-qr{padding:28px;display:flex;flex-direction:column;align-items:center;gap:20px}
+.qr-wrapper{background:#fff;border-radius:16px;padding:16px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 8px 32px rgba(0,212,255,.15)}
+#qrCanvas{display:block}
+
+.code-display{text-align:center}
+.code-label{font-size:10px;font-weight:700;letter-spacing:4px;color:var(--muted);text-transform:uppercase;margin-bottom:8px}
+.code-value{font-family:var(--font-display);font-size:26px;letter-spacing:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+
+/* details row */
+.ticket-details{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:rgba(0,212,255,.08);border-top:1px solid rgba(0,212,255,.1)}
+.detail-cell{background:var(--card);padding:16px 20px}
+.detail-label{font-size:9px;font-weight:700;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.detail-val{font-size:14px;font-weight:700;color:var(--text)}
+
+/* checked in badge */
+.checked-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.25);border-radius:50px;padding:10px 20px;font-size:12px;font-weight:700;color:var(--success);letter-spacing:2px;margin-top:4px}
+
+/* instructions */
+.instructions{width:100%;background:rgba(0,212,255,.04);border:1px solid var(--border);border-radius:16px;padding:20px 24px;margin-top:20px;animation:fadeUp .5s .35s both}
+.instructions p{font-size:13px;color:var(--muted);line-height:1.7}
+.instructions strong{color:var(--text)}
+
+/* save btn */
+.save-btn{margin-top:24px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:50px;padding:15px 40px;font-size:13px;font-weight:800;letter-spacing:2px;color:#000;cursor:pointer;font-family:var(--font-body);text-transform:uppercase;transition:all .2s;animation:fadeUp .5s .45s both}
+.save-btn:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,212,255,.35)}
+
+/* states */
+.state{width:100%;max-width:480px;text-align:center;padding:60px 24px;position:relative;z-index:1;animation:fadeUp .4s both}
+.state-icon{font-size:52px;margin-bottom:16px}
+.state-title{font-family:var(--font-display);font-size:22px;letter-spacing:3px;margin-bottom:10px}
+.state-sub{font-size:14px;color:var(--muted);line-height:1.7}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+@media(max-width:400px){
+  .ticket-name{font-size:22px}
+  .code-value{font-size:20px;letter-spacing:5px}
+}
+</style>
+</head>
+<body>
+
+<div id="loadingState" class="state">
+  <div class="state-icon">🎟️</div>
+  <div class="state-title">LOADING TICKET</div>
+  <div class="state-sub">Hang tight while we fetch your details...</div>
+</div>
+
+<div id="errorState" class="state" style="display:none">
+  <div class="state-icon">😬</div>
+  <div class="state-title">TICKET NOT FOUND</div>
+  <div class="state-sub">We couldn't find a ticket with that code.<br/>If you think this is wrong, please contact the organiser.</div>
+</div>
+
+<div id="ticketPage" class="page" style="display:none">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <div class="t-header">
+    <div class="t-logo" id="tEventName">SPLASH</div>
+    <div class="t-poweredby">Ticket · PULSEA™</div>
+  </div>
+
+  <div class="ticket">
+    <!-- Top section: name + ticket type -->
+    <div class="ticket-top">
+      <div class="ticket-event" id="tEventLabel">Pool Party</div>
+      <div class="ticket-name" id="tGuestName">Guest Name</div>
+      <div style="margin-top:12px">
+        <span class="ticket-type-badge" id="tTicketType">General</span>
+      </div>
+    </div>
+
+    <!-- Tear line -->
+    <div style="position:relative;height:16px;overflow:visible">
+      <div class="tear-line" style="position:absolute;top:50%;width:100%"></div>
+      <div style="position:absolute;top:50%;left:0;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;background:var(--bg)"></div>
+      <div style="position:absolute;top:50%;right:0;transform:translate(50%,-50%);width:16px;height:16px;border-radius:50%;background:var(--bg)"></div>
+    </div>
+
+    <!-- QR Code -->
+    <div class="ticket-qr">
+      <div class="qr-wrapper">
+        <div id="qrCanvas"></div>
+      </div>
+      <div class="code-display">
+        <div class="code-label">Unique Code</div>
+        <div class="code-value" id="tCode">PSXXXXX</div>
+      </div>
+      <div id="tCheckedIn" style="display:none">
+        <div class="checked-badge">✅ Checked In</div>
+      </div>
+    </div>
+
+    <!-- Details grid -->
+    <div class="ticket-details">
+      <div class="detail-cell">
+        <div class="detail-label">Date</div>
+        <div class="detail-val" id="tDate">—</div>
+      </div>
+      <div class="detail-cell">
+        <div class="detail-label">Venue</div>
+        <div class="detail-val" id="tVenue">—</div>
+      </div>
+      <div class="detail-cell">
+        <div class="detail-label">Phone</div>
+        <div class="detail-val" id="tPhone">—</div>
+      </div>
+      <div class="detail-cell">
+        <div class="detail-label">Plus Ones</div>
+        <div class="detail-val" id="tPlusOnes">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="instructions">
+    <p><strong>📱 How to use your ticket</strong><br/>
+    Screenshot or bookmark this page. At the door, open this link and show the QR code to the scanner. Your unique code is also accepted manually.</p>
+  </div>
+
+  <button class="save-btn" onclick="window.print()">📥 Save / Print Ticket</button>
+</div>
+
+<script type="module">
+import { getQueryParam, buildTicketViewModel } from "./lib/ticket-utils.js";
+
+var SUPA_URL = 'https:/zmtowqobvcrghtnuossz.supabase.co';
+var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptdG93cW9idmNyZ2h0bnVvc3N6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5NzUxOTEsImV4cCI6MjEwMzU1MTE5MX0.iST6v8Sx_LnWus-IKF7KMEOjDQevUDXNSEbR40fJcas';
+var sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+function getParam(key) {
+  return getQueryParam(window.location.search, key);
+}
+
+function setText(id, val) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = val || '—';
+}
+
+async function loadTicket() {
+  var code = getParam('code');
+  if (!code) {
+    showState('error');
+    return;
+  }
+
+  // Fetch guest row by code
+  var gRes = await sb.from('guests').select('*').eq('code', code).maybeSingle();
+  if (gRes.error || !gRes.data) {
+    console.error('Ticket fetch error:', gRes.error);
+    showState('error');
+    return;
+  }
+
+  var g = gRes.data;
+  var eRes = await sb.from('public_event').select('*').eq('id', 1).maybeSingle();
+  var ev = eRes.data || {};
+  var view = buildTicketViewModel(g, ev);
+
+  setText('tEventName', view.eventLogo);
+  setText('tEventLabel', view.eventLabel);
+  setText('tGuestName', view.guestName);
+  setText('tTicketType', view.ticketType);
+  setText('tCode', view.code);
+  setText('tDate', view.date);
+  setText('tVenue', view.venue);
+  setText('tPhone', view.phone);
+  setText('tPlusOnes', view.plusOnes);
+  document.title = view.pageTitle;
+
+  if (view.checkedIn) {
+    document.getElementById('tCheckedIn').style.display = 'block';
+  }
+
+  // Generate QR code
+  new QRCode(document.getElementById('qrCanvas'), {
+    text:         code,
+    width:        200,
+    height:       200,
+    colorDark:    '#000000',
+    colorLight:   '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+
+  showState('ticket');
+}
+
+function showState(state) {
+  document.getElementById('loadingState').style.display = state === 'loading' ? 'flex' : 'none';
+  document.getElementById('errorState').style.display   = state === 'error'   ? 'flex' : 'none';
+  document.getElementById('ticketPage').style.display   = state === 'ticket'  ? 'flex' : 'none';
+}
+
+document.addEventListener('DOMContentLoaded', loadTicket);
+</script>
+</body>
+</html>
