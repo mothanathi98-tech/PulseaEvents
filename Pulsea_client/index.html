@@ -524,8 +524,8 @@ var LINEUP = [];  // DJ lineup array
 async function loadSplashData() {
   var res, data;
   try {
-    res  = await sb.from('public_event').select('*').eq('id', 1).maybeSingle();
-    data = res.data;
+    var tenant  = await resolvePublicTenant(sb);
+    data = tenant.event;
   } catch (err) {
     console.warn('PULSEA: public_event fetch failed —', err.message);
     // Page keeps default HTML — countdown still boots with fallback below
