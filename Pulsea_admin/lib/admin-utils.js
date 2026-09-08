@@ -78,133 +78,165 @@ export function computeAnalytics(guests, prices) {
   const pending = all.filter((g) => !g.checked_in);
   const total = all.reduce((s, g) => s + 1 + (g.plus_ones || 0), 0);
   const inTotal = inside.reduce((s, g) => s + 1 + (g.plus_ones || 0), 0);
-
   const byType = {};
-  all.forEach((g) => {
-    byType[g.ticket_type] = (byType[g.ticket_type] || 0) + 1;
-  });
-
-  const revenue = Object.entries(byType).reduce(
-    (sum, [type, count]) => sum + (prices[type] || 0) * count,
-    0,
-  );
-
-  const checkedByType = inside.reduce((acc, g) => {
-    acc[g.ticket_type] = (acc[g.ticket_type] || 0) + 1;
-    return acc;
-  }, {});
-
-  const checkedRevenue = Object.entries(checkedByType).reduce(
-    (sum, [type, count]) => sum + (prices[type] || 0) * count,
-    0,
-  );
-
+  all.forEach((g) => { byType[g.ticket_type] = (byType[g.ticket_type] || 0) + 1; });
+  const revenue = Object.entries(byType).reduce((sum, [type, count]) => sum + (prices[type] || 0) * count, 0);
+  const checkedByType = inside.reduce((acc, g) => { acc[g.ticket_type] = (acc[g.ticket_type] || 0) + 1; return acc; }, {});
+  const checkedRevenue = Object.entries(checkedByType).reduce((sum, [type, count]) => sum + (prices[type] || 0) * count, 0);
   const attendancePct = total ? Math.round((inTotal / total) * 100) : 0;
-
-  return {
-    all,
-    inside,
-    pending,
-    total,
-    inTotal,
-    byType,
-    revenue,
-    checkedRevenue,
-    attendancePct,
-    revenueOutside: revenue - checkedRevenue,
-  };
+  return { all, inside, pending, total, inTotal, byType, revenue, checkedRevenue, attendancePct, revenueOutside: revenue - checkedRevenue };
 }
 
-/**
- * @param {Array<{ checked_in_at?: string }>} inside
- * @param {number} [nowMs]
- */
+/** @param {Array<{ checked_in_at?: string }>} inside @param {number} [nowMs] */
 export function countRecentCheckIns(inside, nowMs = Date.now()) {
   const thirtyMinsAgo = new Date(nowMs - 30 * 60 * 1000).toISOString();
   return inside.filter((g) => g.checked_in_at && g.checked_in_at > thirtyMinsAgo).length;
 }
 
-/**
- * @param {Array<{ checked_in_at?: string }>} inside
- * @param {number} [nowMs]
- */
+/** @param {Array<{ checked_in_at?: string }>} inside @param {number} [nowMs] */
 export function buildHourlyBuckets(inside, nowMs = Date.now()) {
   const now = new Date(nowMs);
   const hourBuckets = Array.from({ length: 8 }, (_, i) => {
     const h = new Date(nowMs - (7 - i) * 3600000);
     return { label: h.getHours() + ":00", count: 0, key: h.getHours() };
   });
-
   inside.forEach((g) => {
     if (!g.checked_in_at) return;
     const h = new Date(g.checked_in_at).getHours();
     const bucket = hourBuckets.find((b) => b.key === h);
     if (bucket) bucket.count++;
   });
-
   const maxBucket = Math.max(...hourBuckets.map((b) => b.count), 1);
   return { hourBuckets, maxBucket };
 }
 
-/**
- * @param {{ checked_in?: boolean; name?: string; ticket_type?: string; code?: string; plus_ones?: number }|null} guest
- * @param {string} code
- */
+/** @param {{ checked_in?: boolean; name?: string; ticket_type?: string; code?: string; plus_ones?: number }|null} guest @param {string} code */
 export function buildScanResultSummary(guest, code) {
-  if (!guest) {
-    return { found: false, code };
-  }
-  return {
-    found: true,
-    alreadyCheckedIn: !!guest.checked_in,
-    name: guest.name,
-    ticketType: guest.ticket_type || "General",
-    code: guest.code || code,
-    plusOnes: guest.plus_ones || 0,
-  };
+  if (!guest) return { found: false, code };
+  return { found: true, alreadyCheckedIn: !!guest.checked_in, name: guest.name, ticketType: guest.ticket_type || "General", code: guest.code || code, plusOnes: guest.plus_ones || 0 };
 }
 
-/**
- * @param {string} role
- * @param {string[]} ownerTabs
- * @param {string[]} securityTabs
- */
+/** @param {string} role @param {string[]} ownerTabs @param {string[]} securityTabs */
 export function tabsForRole(role, ownerTabs = ["guests", "scanner", "analytics", "settings"], securityTabs = ["scanner"]) {
   return role === "security" ? securityTabs : ownerTabs;
 }
 
-/**
- * @param {string} serverRole
- * @param {string} requiredRole
- */
-export function hasRequiredRole(serverRole, requiredRole) {
-  return serverRole === requiredRole;
-}
+/** @param {string} serverRole @param {string} requiredRole */
+export function hasRequiredRole(serverRole, requiredRole) { return serverRole === requiredRole; }
 
-/**
- * @param {string} password
- */
+/** @param {string} password */
 export function validatePassword(password) {
   if (!password) return { ok: false, error: "empty" };
   if (password.length < 8) return { ok: false, error: "too_short" };
   return { ok: true };
 }
 
-/**
- * @param {string} email
- * @param {string} password
- */
+/** @param {string} email @param {string} password */
 export function validateLoginFields(email, password) {
   if (!email || !password) return { ok: false, error: "missing_fields" };
   return { ok: true };
 }
 
-/**
- * @param {string} name
- * @param {Array<{ name: string; time: string }>} lineup
- */
+/** @param {string} name @param {Array<{ name: string; time: string }>} lineup */
 export function canAddDj(name, lineup) {
   if (!name.trim()) return { ok: false, error: "missing_name" };
   if (lineup.length >= 50) return { ok: false, error: "max_reached" };
   return { ok: true };
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VENUE TENANCY BRIDGE
+// The existing admin UI still targets legacy id=1 rows. Keep the UI unchanged,
+// but translate those legacy calls to the authenticated user's venue_id.
+// This is deliberately isolated here so the tenant rule has one implementation.
+// ─────────────────────────────────────────────────────────────────────────────
+function installVenueTenancyBridge() {
+  try {
+    if (typeof sb === "undefined" || !sb || sb.__pulseaVenueBridgeInstalled) return;
+
+    const originalFrom = sb.from.bind(sb);
+    const originalGetSession = sb.auth.getSession.bind(sb.auth);
+    const originalSignIn = sb.auth.signInWithPassword.bind(sb.auth);
+    const originalSignOut = sb.auth.signOut.bind(sb.auth);
+    let venueId = null;
+
+    globalThis.__PULSEA_VENUE_ID = null;
+
+    const resolveVenue = async (userId) => {
+      if (!userId) { venueId = null; globalThis.__PULSEA_VENUE_ID = null; return null; }
+      const { data, error } = await originalFrom("profiles").select("venue_id").eq("id", userId).maybeSingle();
+      if (error) throw error;
+      venueId = data?.venue_id || null;
+      globalThis.__PULSEA_VENUE_ID = venueId;
+      return venueId;
+    };
+
+    sb.auth.getSession = async (...args) => {
+      const result = await originalGetSession(...args);
+      await resolveVenue(result?.data?.session?.user?.id || null).catch(() => {});
+      return result;
+    };
+
+    sb.auth.signInWithPassword = async (...args) => {
+      const result = await originalSignIn(...args);
+      if (result?.data?.user?.id) await resolveVenue(result.data.user.id).catch(() => {});
+      return result;
+    };
+
+    sb.auth.signOut = async (...args) => {
+      const result = await originalSignOut(...args);
+      venueId = null;
+      globalThis.__PULSEA_VENUE_ID = null;
+      return result;
+    };
+
+    const tenantTables = new Set(["event_settings", "public_event", "guests"]);
+    const wrapBuilder = (builder, table) => new Proxy(builder, {
+      get(target, prop, receiver) {
+        const value = Reflect.get(target, prop, target);
+        if (typeof value !== "function") return value;
+        if (prop === "eq") {
+          return (...args) => {
+            if (tenantTables.has(table) && args[0] === "id" && args[1] === 1 && venueId) {
+              return wrapBuilder(value.call(target, "venue_id", venueId), table);
+            }
+            return wrapBuilder(value.apply(target, args), table);
+          };
+        }
+        if (prop === "upsert") {
+          return (values, options = {}) => {
+            if (tenantTables.has(table) && venueId) {
+              const rows = Array.isArray(values) ? values : [values];
+              const rewritten = rows.map((row) => {
+                const copy = { ...row, venue_id: venueId };
+                if (table === "event_settings" || table === "public_event") delete copy.id;
+                return copy;
+              });
+              const nextOptions = { ...options, onConflict: options.onConflict || "venue_id" };
+              return wrapBuilder(value.call(target, Array.isArray(values) ? rewritten : rewritten[0], nextOptions), table);
+            }
+            return wrapBuilder(value.call(target, values, options), table);
+          };
+        }
+        if (prop === "insert") {
+          return (values, ...rest) => {
+            if (tenantTables.has(table) && venueId) {
+              const rows = Array.isArray(values) ? values : [values];
+              const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }));
+              return wrapBuilder(value.call(target, Array.isArray(values) ? rewritten : rewritten[0], ...rest), table);
+            }
+            return wrapBuilder(value.call(target, values, ...rest), table);
+          };
+        }
+        return (...args) => wrapBuilder(value.apply(target, args), table);
+      }
+    });
+
+    sb.from = (table) => wrapBuilder(originalFrom(table), table);
+    sb.__pulseaVenueBridgeInstalled = true;
+  } catch (error) {
+    console.error("PULSEA venue bridge failed to install:", error);
+  }
+}
+
+installVenueTenancyBridge();
