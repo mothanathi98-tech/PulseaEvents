@@ -51,16 +51,18 @@ with check (
 create or replace function public.update_public_event_lineup(p_lineup text)
 returns jsonb
 language plpgsql
-security invoker
-set search_path = public, pg_temp
+security definer
+set search_path = public, pg_catalog, pg_temp
 as $$
 declare
   v_venue_id uuid;
   v_lineup jsonb;
+  v_role text;
 begin
   v_venue_id := (select private.my_venue_id());
+  v_role := (select private.my_role());
   if v_venue_id is null then raise exception 'No venue is assigned to the authenticated user'; end if;
-  if (select private.my_role()) not in ('owner', 'coowner') then raise exception 'Owner or coowner access required'; end if;
+  if v_role not in ('owner', 'coowner') then raise exception 'Owner or coowner access required'; end if;
   v_lineup := coalesce(p_lineup::jsonb, '[]'::jsonb);
   if jsonb_typeof(v_lineup) <> 'array' then raise exception 'DJ lineup must be a JSON array'; end if;
 
