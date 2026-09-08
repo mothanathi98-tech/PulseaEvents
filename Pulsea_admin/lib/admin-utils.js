@@ -8,45 +8,25 @@ export function esc(str) {
     .replace(/'/g, "&#39;");
 }
 
-/**
- * @param {Function} fn
- * @param {number} delay
- */
+/** @param {Function} fn @param {number} delay */
 export function debounce(fn, delay) {
   let timer;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), delay);
-  };
+  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); };
 }
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
 /** @param {Uint8Array} bytes */
-export function generateCode(bytes) {
-  return "PS" + Array.from(bytes).map((b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
-}
+export function generateCode(bytes) { return "PS" + Array.from(bytes).map((b) => CODE_CHARS[b % CODE_CHARS.length]).join(""); }
 
-/**
- * @param {string} protocol
- * @param {string} hostname
- */
-export function shouldShowHttpsWarning(protocol, hostname) {
-  return protocol !== "https:" && hostname !== "localhost" && hostname !== "127.0.0.1";
-}
+/** @param {string} protocol @param {string} hostname */
+export function shouldShowHttpsWarning(protocol, hostname) { return protocol !== "https:" && hostname !== "localhost" && hostname !== "127.0.0.1"; }
 
-/**
- * @param {{ type?: string; size?: number }|null|undefined} file
- */
+/** @param {{ type?: string; size?: number }|null|undefined} file */
 export function validateImageFile(file) {
   if (!file) return { ok: false, error: "no_file" };
   const allowed = ["image/jpeg", "image/png", "image/webp"];
-  if (!allowed.includes(file.type)) {
-    return { ok: false, error: "invalid_type" };
-  }
-  if ((file.size ?? 0) > 100 * 1024 * 1024) {
-    return { ok: false, error: "too_large" };
-  }
+  if (!allowed.includes(file.type)) return { ok: false, error: "invalid_type" };
+  if ((file.size ?? 0) > 100 * 1024 * 1024) return { ok: false, error: "too_large" };
   return { ok: true };
 }
 
@@ -58,20 +38,11 @@ export function previewElementSuffix(slot) {
 
 /** @param {string} slot */
 export function imageFieldForSlot(slot) {
-  const fieldMap = {
-    banner: "img_banner",
-    flyer: "img_flyer",
-    gallery: "img_gallery",
-    slide4: "img_slide4",
-    slide5: "img_slide5",
-  };
+  const fieldMap = { banner: "img_banner", flyer: "img_flyer", gallery: "img_gallery", slide4: "img_slide4", slide5: "img_slide5" };
   return fieldMap[slot] || "img_" + slot;
 }
 
-/**
- * @param {Array<{ checked_in?: boolean; plus_ones?: number; ticket_type?: string }>} guests
- * @param {{ "Early Bird"?: number; General?: number; VIP?: number }} prices
- */
+/** @param {Array<{ checked_in?: boolean; plus_ones?: number; ticket_type?: string }>} guests @param {{ "Early Bird"?: number; General?: number; VIP?: number }} prices */
 export function computeAnalytics(guests, prices) {
   const all = guests || [];
   const inside = all.filter((g) => g.checked_in);
@@ -95,7 +66,6 @@ export function countRecentCheckIns(inside, nowMs = Date.now()) {
 
 /** @param {Array<{ checked_in_at?: string }>} inside @param {number} [nowMs] */
 export function buildHourlyBuckets(inside, nowMs = Date.now()) {
-  const now = new Date(nowMs);
   const hourBuckets = Array.from({ length: 8 }, (_, i) => {
     const h = new Date(nowMs - (7 - i) * 3600000);
     return { label: h.getHours() + ":00", count: 0, key: h.getHours() };
@@ -117,49 +87,25 @@ export function buildScanResultSummary(guest, code) {
 }
 
 /** @param {string} role @param {string[]} ownerTabs @param {string[]} securityTabs */
-export function tabsForRole(role, ownerTabs = ["guests", "scanner", "analytics", "settings"], securityTabs = ["scanner"]) {
-  return role === "security" ? securityTabs : ownerTabs;
-}
-
+export function tabsForRole(role, ownerTabs = ["guests", "scanner", "analytics", "settings"], securityTabs = ["scanner"]) { return role === "security" ? securityTabs : ownerTabs; }
 /** @param {string} serverRole @param {string} requiredRole */
 export function hasRequiredRole(serverRole, requiredRole) { return serverRole === requiredRole; }
-
 /** @param {string} password */
-export function validatePassword(password) {
-  if (!password) return { ok: false, error: "empty" };
-  if (password.length < 8) return { ok: false, error: "too_short" };
-  return { ok: true };
-}
-
+export function validatePassword(password) { if (!password) return { ok: false, error: "empty" }; if (password.length < 8) return { ok: false, error: "too_short" }; return { ok: true }; }
 /** @param {string} email @param {string} password */
-export function validateLoginFields(email, password) {
-  if (!email || !password) return { ok: false, error: "missing_fields" };
-  return { ok: true };
-}
-
+export function validateLoginFields(email, password) { if (!email || !password) return { ok: false, error: "missing_fields" }; return { ok: true }; }
 /** @param {string} name @param {Array<{ name: string; time: string }>} lineup */
-export function canAddDj(name, lineup) {
-  if (!name.trim()) return { ok: false, error: "missing_name" };
-  if (lineup.length >= 50) return { ok: false, error: "max_reached" };
-  return { ok: true };
-}
+export function canAddDj(name, lineup) { if (!name.trim()) return { ok: false, error: "missing_name" }; if (lineup.length >= 50) return { ok: false, error: "max_reached" }; return { ok: true }; }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// VENUE TENANCY BRIDGE
-// The existing admin UI still targets legacy id=1 rows. Keep the UI unchanged,
-// but translate those legacy calls to the authenticated user's venue_id.
-// This is deliberately isolated here so the tenant rule has one implementation.
-// ─────────────────────────────────────────────────────────────────────────────
+// Venue tenancy compatibility layer for the existing admin UI.
 function installVenueTenancyBridge() {
   try {
     if (typeof sb === "undefined" || !sb || sb.__pulseaVenueBridgeInstalled) return;
-
     const originalFrom = sb.from.bind(sb);
     const originalGetSession = sb.auth.getSession.bind(sb.auth);
     const originalSignIn = sb.auth.signInWithPassword.bind(sb.auth);
     const originalSignOut = sb.auth.signOut.bind(sb.auth);
     let venueId = null;
-
     globalThis.__PULSEA_VENUE_ID = null;
 
     const resolveVenue = async (userId) => {
@@ -176,13 +122,11 @@ function installVenueTenancyBridge() {
       await resolveVenue(result?.data?.session?.user?.id || null).catch(() => {});
       return result;
     };
-
     sb.auth.signInWithPassword = async (...args) => {
       const result = await originalSignIn(...args);
       if (result?.data?.user?.id) await resolveVenue(result.data.user.id).catch(() => {});
       return result;
     };
-
     sb.auth.signOut = async (...args) => {
       const result = await originalSignOut(...args);
       venueId = null;
@@ -191,46 +135,51 @@ function installVenueTenancyBridge() {
     };
 
     const tenantTables = new Set(["event_settings", "public_event", "guests"]);
-    const wrapBuilder = (builder, table) => new Proxy(builder, {
-      get(target, prop, receiver) {
-        const value = Reflect.get(target, prop, target);
-        if (typeof value !== "function") return value;
-        if (prop === "eq") {
-          return (...args) => {
-            if (tenantTables.has(table) && args[0] === "id" && args[1] === 1 && venueId) {
-              return wrapBuilder(value.call(target, "venue_id", venueId), table);
-            }
-            return wrapBuilder(value.apply(target, args), table);
-          };
+    const wrapBuilder = (builder, table) => {
+      if (!builder || (typeof builder !== "object" && typeof builder !== "function")) return builder;
+      return new Proxy(builder, {
+        get(target, prop) {
+          const value = Reflect.get(target, prop, target);
+          if (typeof value !== "function") return value;
+          if (prop === "then" || prop === "catch" || prop === "finally") return value.bind(target);
+          if (prop === "eq") {
+            return (...args) => {
+              const next = tenantTables.has(table) && args[0] === "id" && args[1] === 1 && venueId
+                ? value.call(target, "venue_id", venueId)
+                : value.apply(target, args);
+              return wrapBuilder(next, table);
+            };
+          }
+          if (prop === "upsert") {
+            return (values, options = {}) => {
+              if (tenantTables.has(table) && venueId) {
+                const rows = Array.isArray(values) ? values : [values];
+                const rewritten = rows.map((row) => {
+                  const copy = { ...row, venue_id: venueId };
+                  if (table === "event_settings" || table === "public_event") delete copy.id;
+                  return copy;
+                });
+                const nextOptions = { ...options, onConflict: options.onConflict || "venue_id" };
+                const next = value.call(target, Array.isArray(values) ? rewritten : rewritten[0], nextOptions);
+                return wrapBuilder(next, table);
+              }
+              return wrapBuilder(value.call(target, values, options), table);
+            };
+          }
+          if (prop === "insert") {
+            return (values, ...rest) => {
+              if (tenantTables.has(table) && venueId) {
+                const rows = Array.isArray(values) ? values : [values];
+                const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }));
+                return wrapBuilder(value.call(target, Array.isArray(values) ? rewritten : rewritten[0], ...rest), table);
+              }
+              return wrapBuilder(value.call(target, values, ...rest), table);
+            };
+          }
+          return (...args) => wrapBuilder(value.apply(target, args), table);
         }
-        if (prop === "upsert") {
-          return (values, options = {}) => {
-            if (tenantTables.has(table) && venueId) {
-              const rows = Array.isArray(values) ? values : [values];
-              const rewritten = rows.map((row) => {
-                const copy = { ...row, venue_id: venueId };
-                if (table === "event_settings" || table === "public_event") delete copy.id;
-                return copy;
-              });
-              const nextOptions = { ...options, onConflict: options.onConflict || "venue_id" };
-              return wrapBuilder(value.call(target, Array.isArray(values) ? rewritten : rewritten[0], nextOptions), table);
-            }
-            return wrapBuilder(value.call(target, values, options), table);
-          };
-        }
-        if (prop === "insert") {
-          return (values, ...rest) => {
-            if (tenantTables.has(table) && venueId) {
-              const rows = Array.isArray(values) ? values : [values];
-              const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }));
-              return wrapBuilder(value.call(target, Array.isArray(values) ? rewritten : rewritten[0], ...rest), table);
-            }
-            return wrapBuilder(value.call(target, values, ...rest), table);
-          };
-        }
-        return (...args) => wrapBuilder(value.apply(target, args), table);
-      }
-    });
+      });
+    };
 
     sb.from = (table) => wrapBuilder(originalFrom(table), table);
     sb.__pulseaVenueBridgeInstalled = true;
