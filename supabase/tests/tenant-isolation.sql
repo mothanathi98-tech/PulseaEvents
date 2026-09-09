@@ -37,7 +37,6 @@ rollback;
 -- Anonymous public visitors must still be able to read public_event rows.
 begin;
 set local role anon;
-select set_config('request.jwt.claim.sub','',true);
 
 do $$
 begin
@@ -45,20 +44,25 @@ begin
 end $$;
 rollback;
 
--- Database-layer write isolation: A cannot update B's event or guest rows.
+-- Database-layer write isolation: Venue A cannot update Venue B's event or guest rows.
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','cfec26c9-70ca-47f8-85ed-5dd446f8d6d5',true);
 
 do $$
+declare
+  affected integer;
 begin
-  if (not exists (select 1 from public.public_event where venue_id='b0000000-0000-0000-0000-000000000002')) then
-    -- The row is intentionally invisible; use the known tenant id only to assert that
-    -- a direct cross-tenant UPDATE affects zero rows under RLS.
-    null;
-  end if;
-  if ( (update public.public_event set name=name where venue_id='b0000000-0000-0000-0000-000000000002')::text is null ) then
-    null;
-  end if;
+  update public.public_event
+     set name = name
+   where venue_id='b0000000-0000-0000-0000-000000000002';
+  get diagnostics affected = row_count;
+  if affected <> 0 then raise exception 'FAIL A updated B public_event'; end if;
+
+  update public.guests
+     set checked_in = checked_in
+   where venue_id='b0000000-0000-0000-0000-000000000002';
+  get diagnostics affected = row_count;
+  if affected <> 0 then raise exception 'FAIL A updated B guests'; end if;
 end $$;
 rollback;
