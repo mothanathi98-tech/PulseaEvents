@@ -31,10 +31,6 @@ begin
     raise exception 'Only an owner or coowner can create this team role';
   end if;
 
-  if exists (select 1 from public.profiles where id = p_user_id) then
-    raise exception 'Team user already has a profile';
-  end if;
-
   insert into public.profiles (id, role, venue_id)
   values (p_user_id, p_role, actor_venue)
   returning * into created_profile;
