@@ -46,11 +46,18 @@ export async function resolvePublicTenant(sb, location = window.location) {
   }
 
   return {
-    venueSlug: slug,
-    venueId: data[0].venue_id,
-    venueName: data[0].venue_name,
-    eventId: data[0].event_id,
-    eventSlug: data[0].event_slug,
-    event: data[0],
-  };
+  venueSlug: slug,
+  venueId: data[0].venue_id,
+  venueName: data[0].venue_name,
+  eventId: data[0].event_id,
+  eventSlug: data[0].event_slug,
+  event: {
+    ...data[0],
+    id: data[0].event_id,
+    name: data[0].event_name,
+    date: data[0].event_date,
+    time: data[0].event_time,
+    location: data[0].event_location,
+  },
+};
 }
