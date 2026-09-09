@@ -1,5 +1,6 @@
 import * as utils from "./admin-utils.js";
 import * as tenant from "./admin-tenant.js";
+import "./admin-profile-tenancy.js";
 
 Object.assign(window, utils, tenant);
 export { utils, tenant };
