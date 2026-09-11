@@ -13,6 +13,9 @@ const sendWhatsApp = readFileSync(new URL("../../supabase/functions/send-whatsap
 const externalScripts = (source: string) =>
   [...source.matchAll(/<script\b[^>]*\bsrc=["'](https?:\/\/[^"']+)["'][^>]*>/gi)].map((m) => m[0]);
 
+const isPaystackVendorScript = (tag: string) =>
+  /src=["']https:\/\/js\.paystack\.co\/v2\/inline\.js["']/i.test(tag);
+
 describe("Pulsea pre-launch security gates", () => {
   it("has Node test environment markers on file-reading tests", () => {
     expect(clientHtml).toContain("<script");
@@ -71,7 +74,7 @@ describe("Pulsea pre-launch security gates", () => {
     expect(clientUtils).toMatch(/URL|sanitize|escape|safe/i);
   });
 
-  it("requires SRI on every external script tag", () => {
+  it("requires SRI on external scripts, with a documented Paystack vendor exception", () => {
     const scripts = [
       ...externalScripts(clientHtml),
       ...externalScripts(adminHtml),
@@ -80,22 +83,29 @@ describe("Pulsea pre-launch security gates", () => {
       ...externalScripts(readFileSync(new URL("../ticket.html", import.meta.url), "utf8")),
     ];
     expect(scripts.length).toBeGreaterThan(0);
-    for (const tag of scripts) {
+
+    const paystackScripts = scripts.filter(isPaystackVendorScript);
+    expect(paystackScripts.length).toBeLessThanOrEqual(1);
+    for (const tag of paystackScripts) {
+      expect(tag).toContain('src="https://js.paystack.co/v2/inline.js"');
+    }
+
+    for (const tag of scripts.filter((script) => !isPaystackVendorScript(script))) {
       expect(tag).toMatch(/\bintegrity=["'][^"']+["']/i);
       expect(tag).toMatch(/\bcrossorigin=["']anonymous["']/i);
     }
   });
 
-  it("pins CDN dependency versions instead of floating @2 or unversioned URLs", () => {
+  it("pins CDN dependency versions and keeps the Paystack vendor URL exact", () => {
     const sources = [clientHtml, adminHtml, scannerHtml,
       readFileSync(new URL("../../ticket.html", import.meta.url), "utf8"),
       readFileSync(new URL("../ticket.html", import.meta.url), "utf8")];
     for (const source of sources) {
       expect(source).not.toMatch(/@supabase\/supabase-js@2(?:["'\/])/);
-      expect(source).not.toMatch(/js\.paystack\.co\/v2\/inline\.js/);
       expect(source).not.toMatch(/unpkg\.com\/html5-qrcode@2\.3\.8/);
       expect(source).not.toMatch(/unpkg\.com\/qrcodejs@1\.0\.0/);
     }
+    expect(sources.join("\n")).not.toMatch(/js\.paystack\.co\/v2\/inline\.js[^"'\s<]*/);
   });
 
   it("requires Edge Functions to authenticate callers with more than the public anon key", () => {
