@@ -37,7 +37,6 @@
 
 <body>
 
-<!-- FIX 5: HTTPS warning banner (shows automatically if not on https/localhost) -->
 <div id="https-warning">
   ⚠️ Camera requires HTTPS or localhost.<br>
   Open this page from a hosted server, not a local file.
@@ -50,10 +49,8 @@
 <h3 id="result" style="margin-top:20px;color:#00d4ff;"></h3>
 <h4 id="counter" style="margin-top:10px;color:#aaa;">Checked in: 0</h4>
 
-<!-- FIX 4: Pinned html5-qrcode to stable version 2.3.8 -->
+<!-- Pinned dependency version; add/update SRI before production deployment. -->
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
-<!-- FIX 1: Pinned Supabase to v2 so it never silently breaks -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script type="module">
@@ -64,21 +61,18 @@ import {
 } from "./lib/scanner-utils.js";
 import { shouldShowHttpsWarning } from "./lib/admin-utils.js";
 
-// FIX 5: Detect non-HTTPS environment and warn user
 if (shouldShowHttpsWarning(location.protocol, location.hostname)) {
   document.getElementById("https-warning").style.display = "block";
 }
 
 const sb = supabase.createClient(
   "https://zmtowqobvcrghtnuossz.supabase.co",
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haGRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM"
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ2cWJrcnBoanhpaW9haWRzcmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTUzMDAsImV4cCI6MjA5MjQzMTMwMH0.m_moxVfif1vCaSyjsyvGrSmYSu58ud8_6ZYaNNAo1EM"
 );
 
 const resultEl = document.getElementById("result");
 const counterEl = document.getElementById("counter");
 
-// FIX 2: Replaced broken Google Actions audio URLs with Web Audio API tones
-// These work in every browser with zero CORS issues
 function playTone(freq, duration, type = "sine") {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -98,19 +92,16 @@ function playTone(freq, duration, type = "sine") {
 }
 
 function playSuccess() {
-  // Two rising tones — feels like a "ding ding"
   playTone(660, 0.15);
   setTimeout(() => playTone(880, 0.2), 150);
 }
 
 function playError() {
-  // Low buzzy tone — feels like a reject
   playTone(220, 0.35, "sawtooth");
 }
 
 let scanningLocked = false;
 
-// 📊 LOAD INITIAL COUNT
 async function loadCount() {
   const { count } = await sb
     .from("guests")
@@ -121,9 +112,7 @@ async function loadCount() {
 }
 loadCount();
 
-// 🔍 WHEN QR IS SCANNED
 async function onScanSuccess(code) {
-
   if (scanningLocked) return;
   scanningLocked = true;
 
@@ -146,27 +135,27 @@ async function onScanSuccess(code) {
     }
 
     if (data.checked_in) {
-      const formatted = formatScanSuccessHtml(data);
-      resultEl.innerHTML = formatted.html;
-      flash(formatted.tone);
+      resultEl.innerHTML = `❌ Already checked in<br><small>${data.name || "Ticket"}</small>`;
+      flash("error");
       playError();
       scanningLocked = false;
       return;
     }
 
-    // ✅ Mark as checked in
-    await sb
+    const { error: updateError } = await sb
       .from("guests")
       .update({ checked_in: true })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("checked_in", false);
 
-    // 🎉 SUCCESS UI
+    if (updateError) {
+      throw updateError;
+    }
+
     const formatted = formatScanSuccessHtml({ ...data, checked_in: false });
     resultEl.innerHTML = formatted.html;
     flash(formatted.tone);
     playSuccess();
-
-    // 🔢 Update counter
     loadCount();
 
   } catch (err) {
@@ -181,26 +170,20 @@ async function onScanSuccess(code) {
   }, 2000);
 }
 
-// FIX 3: Added error callback to scanner.render()
-// Without this, failed scan frames throw unhandled errors in the console
 function onScanError(err) {
-  // Silently ignore frame-level errors (camera still scanning, not a real failure)
-  // You can console.warn(err) here if you want to debug
+  // Frame-level scan failures are expected while the camera is searching.
 }
 
-// 🎨 FLASH EFFECT
 function flash(type) {
   document.body.classList.add(flashClassForType(type));
   setTimeout(() => document.body.classList.remove(flashClassForType(type)), 300);
 }
 
-// 🎥 START CAMERA
 const scanner = new Html5QrcodeScanner("reader", {
   fps: 10,
   qrbox: 250
 });
 
-// FIX 3: Pass both success AND error callbacks
 scanner.render(onScanSuccess, onScanError);
 
 </script>
