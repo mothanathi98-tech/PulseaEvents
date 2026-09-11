@@ -494,7 +494,7 @@ footer{padding:48px 24px;text-align:center;border-top:1px solid var(--border);z-
   </p>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
 <script type="module" src="lib/client-bootstrap.js"></script>
 <script>
 var SUPA_URL = 'https://zmtowqobvcrghtnuossz.supabase.co';
@@ -506,6 +506,7 @@ var sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 var TICKET_BASE_URL = new URL('ticket.html', window.location.href).href;
 // Email is sent via the send-email Edge Function so the Resend key stays secret.
 var EMAIL_EDGE_URL = 'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-email';
+var PAYMENT_INTENT_URL = 'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/create-payment-intent';
 // ────────────────────────────────────────────────────────────────────────────
 
 var deliveryMethod = 'wa'; // 'wa' | 'email'
@@ -704,21 +705,110 @@ async function submitRSVP() {
   btn.disabled = true;
 
   // 3. Trigger Paystack
-  const paystack = new PaystackPop();
-  paystack.newTransaction({
-    key: 'pk_test_8543527b02393ab5ac2d4c83c79f46b79dfbf37d', // <-- CHANGE THIS TO YOUR LIVE KEY BEFORE GO-LIVE
-    email: email,
-    amount: ticketPrice * 100, // Paystack works in cents (R120 = 12000)
-    currency: 'ZAR',
-    onSuccess: function(transaction) {
-      completeRegistration(fullName, email, phone, ticketType, ticketPrice, extras, note, transaction.reference);
+  // 3. Initialize payment on the server.
+// The server decides the real ticket price.
+var paymentIntent;
+
+try {
+  var intentRes = await fetch(PAYMENT_INTENT_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
     },
-    onCancel: function() {
-      btn.textContent = originalText;
-      btn.disabled = false;
-      alert('Payment cancelled. Please try again to secure your spot.');
-    }
+    body: JSON.stringify({
+      ticket_type: ticketType,
+      buyer_name: fullName,
+      buyer_email: email,
+      buyer_phone: phone,
+      plus_ones: parseInt(extras) || 0
+    })
   });
+
+  var intentBody = {};
+
+  try {
+    intentBody = await intentRes.json();
+  } catch (_) {}
+
+  if (
+    !intentRes.ok ||
+    !intentBody.success ||
+    !intentBody.access_code ||
+    !intentBody.reference
+  ) {
+    throw new Error(
+      intentBody.error || 'Unable to initialize payment'
+    );
+  }
+
+  paymentIntent = intentBody;
+
+} catch (err) {
+  console.error('Payment initialization failed:', err);
+
+  btn.textContent = originalText;
+  btn.disabled = false;
+
+  alert('Payment failed to start. Please try again.');
+  return;
+}
+
+// 4. Open Paystack using the server-created transaction.
+try {
+  const paystack = new PaystackPop();
+
+  paystack.resumeTransaction(
+    paymentIntent.access_code,
+    {
+      onSuccess: function(transaction) {
+        completeRegistration(
+          fullName,
+          email,
+          phone,
+          ticketType,
+          ticketPrice,
+          extras,
+          note,
+          transaction.reference
+        );
+      },
+
+      onCancel: function() {
+        btn.textContent = originalText;
+        btn.disabled = false;
+
+        alert(
+          'Payment cancelled. Please try again to secure your spot.'
+        );
+      },
+
+      onError: function(error) {
+        console.error(
+          'Paystack payment error:',
+          error
+        );
+
+        btn.textContent = originalText;
+        btn.disabled = false;
+
+        alert(
+          'Payment failed. Please try again or use another payment method.'
+        );
+      }
+    }
+  );
+
+} catch (err) {
+  console.error(
+    'Paystack checkout failed:',
+    err
+  );
+
+  btn.textContent = originalText;
+  btn.disabled = false;
+
+  alert('Payment failed. Please try again.');
+}
 }
 
 // ── REGISTRATION LOGIC (Runs after Payment) ──────────────────────────────────

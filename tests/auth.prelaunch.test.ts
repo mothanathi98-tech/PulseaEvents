@@ -17,7 +17,7 @@ describe("Pulsea auth pre-launch checks", () => {
   });
 
   it("does not rely on a local-storage-only logout", () => {
-    expect(admin).toContain("supabase.auth.signOut");
+    expect(admin).toMatch(/(?:await\s+)?(?:sb|supabase)\.auth\.signOut/);
     expect(admin).toMatch(/await\s+sb\.auth\.signOut|await\s+supabase\.auth\.signOut/);
   });
 
