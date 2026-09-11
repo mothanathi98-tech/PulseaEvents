@@ -12,29 +12,21 @@
       padding:20px;
       transition: background 0.3s;
     }
-
-    .flash-success {
-      background-color: rgba(0,255,150,0.2) !important;
-    }
-
-    .flash-error {
-      background-color: rgba(255,50,80,0.2) !important;
-    }
-
+    .flash-success { background-color: rgba(0,255,150,0.2) !important; }
+    .flash-error { background-color: rgba(255,50,80,0.2) !important; }
     #https-warning {
-      display: none;
-      background: rgba(255,200,0,0.15);
-      border: 1px solid rgba(255,200,0,0.4);
-      color: #ffd000;
-      padding: 12px 16px;
-      border-radius: 8px;
-      margin: 0 auto 20px auto;
-      max-width: 320px;
-      font-size: 14px;
+      display:none;
+      background:rgba(255,200,0,0.15);
+      border:1px solid rgba(255,200,0,0.4);
+      color:#ffd000;
+      padding:12px 16px;
+      border-radius:8px;
+      margin:0 auto 20px auto;
+      max-width:320px;
+      font-size:14px;
     }
   </style>
 </head>
-
 <body>
 
 <div id="https-warning">
@@ -43,15 +35,12 @@
 </div>
 
 <h2>📷 Scan Ticket</h2>
-
 <div id="reader" style="width:300px;margin:auto;"></div>
-
 <h3 id="result" style="margin-top:20px;color:#00d4ff;"></h3>
 <h4 id="counter" style="margin-top:10px;color:#aaa;">Checked in: 0</h4>
 
-<!-- Pinned dependency version; add/update SRI before production deployment. -->
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script>
 
 <script type="module">
 import {
@@ -115,7 +104,6 @@ loadCount();
 async function onScanSuccess(code) {
   if (scanningLocked) return;
   scanningLocked = true;
-
   resultEl.innerHTML = "Checking...";
 
   try {
@@ -148,9 +136,7 @@ async function onScanSuccess(code) {
       .eq("id", data.id)
       .eq("checked_in", false);
 
-    if (updateError) {
-      throw updateError;
-    }
+    if (updateError) throw updateError;
 
     const formatted = formatScanSuccessHtml({ ...data, checked_in: false });
     resultEl.innerHTML = formatted.html;
@@ -165,13 +151,11 @@ async function onScanSuccess(code) {
     playError();
   }
 
-  setTimeout(() => {
-    scanningLocked = false;
-  }, 2000);
+  setTimeout(() => { scanningLocked = false; }, 2000);
 }
 
 function onScanError(err) {
-  // Frame-level scan failures are expected while the camera is searching.
+  // Frame-level scan errors are expected while the camera is searching.
 }
 
 function flash(type) {
@@ -179,13 +163,8 @@ function flash(type) {
   setTimeout(() => document.body.classList.remove(flashClassForType(type)), 300);
 }
 
-const scanner = new Html5QrcodeScanner("reader", {
-  fps: 10,
-  qrbox: 250
-});
-
+const scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
 scanner.render(onScanSuccess, onScanError);
-
 </script>
 
 </body>
