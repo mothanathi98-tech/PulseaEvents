@@ -1,6 +1,19 @@
 /** @typedef {{ name?: string; date?: string; time?: string; location?: string; price_early?: string|number; price_general?: string|number; price_vip?: string|number; countdown_target?: string|null; organiser_wa?: string; dj_lineup?: Array<{name?: string; dj_name?: string; genre?: string; time?: string; time_slot?: string}> }} EventSettings */
 
 /**
+ * Escape untrusted values before inserting them into HTML.
+ * @param {unknown} value
+ */
+export function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
  * @param {string} ticketValue e.g. "General – R120"
  */
 export function parseTicketSelection(ticketValue) {
@@ -27,9 +40,9 @@ export function formatDisplayPrices(settings = {}) {
 export function buildTicketSelectHtml(prices) {
   return (
     '<option value="">Select ticket type</option>' +
-    '<option value="Early Bird – ' + prices.early + '">🔥 Early Bird – ' + prices.early + "</option>" +
-    '<option value="General – ' + prices.general + '">🌊 General – ' + prices.general + "</option>" +
-    '<option value="VIP – ' + prices.vip + '">👑 VIP – ' + prices.vip + "</option>"
+    '<option value="Early Bird – ' + escapeHtml(prices.early) + '">🔥 Early Bird – ' + escapeHtml(prices.early) + "</option>" +
+    '<option value="General – ' + escapeHtml(prices.general) + '">🌊 General – ' + escapeHtml(prices.general) + "</option>" +
+    '<option value="VIP – ' + escapeHtml(prices.vip) + '">👑 VIP – ' + escapeHtml(prices.vip) + "</option>"
   );
 }
 
@@ -43,7 +56,7 @@ export function renderLineupHtml(lineup) {
       .map(function (icon) {
         return (
           '<div class="dj-card">' +
-          '<div class="dj-avatar">' + icon + "</div>" +
+          '<div class="dj-avatar">' + escapeHtml(icon) + "</div>" +
           '<div class="dj-name">TBA</div>' +
           '<div class="dj-genre">Coming Soon</div>' +
           '<div class="dj-time">—</div>' +
@@ -56,12 +69,15 @@ export function renderLineupHtml(lineup) {
   const icons = ["🎧", "🎵", "🔊", "🎤", "🎶"];
   return lineup
     .map(function (dj, i) {
+      const djName = dj.name || dj.dj_name || "TBA";
+      const genre = dj.genre || "DJ Set";
+      const time = dj.time || dj.time_slot || "Time TBA";
       return (
         '<div class="dj-card">' +
-        '<div class="dj-avatar">' + icons[i % icons.length] + "</div>" +
-        '<div class="dj-name">' + (dj.name || dj.dj_name || "TBA") + "</div>" +
-        '<div class="dj-genre">' + (dj.genre || "DJ Set") + "</div>" +
-        '<div class="dj-time">' + (dj.time || dj.time_slot || "Time TBA") + "</div>" +
+        '<div class="dj-avatar">' + escapeHtml(icons[i % icons.length]) + "</div>" +
+        '<div class="dj-name">' + escapeHtml(djName) + "</div>" +
+        '<div class="dj-genre">' + escapeHtml(genre) + "</div>" +
+        '<div class="dj-time">' + escapeHtml(time) + "</div>" +
         "</div>"
       );
     })
@@ -95,16 +111,16 @@ export function renderGalleryHtml(slots) {
       if (s.url) {
         return (
           '<div class="vibe-cell' + (i === 0 ? " tall" : "") + '">' +
-          '<img src="' + s.url + '" style="width:100%;height:100%;object-fit:cover;min-height:200px;border-radius:16px;" />' +
-          '<div class="vibe-overlay"><span class="vibe-caption">' + s.caption + "</span></div>" +
+          '<img src="' + escapeHtml(s.url) + '" style="width:100%;height:100%;object-fit:cover;min-height:200px;border-radius:16px;" />' +
+          '<div class="vibe-overlay"><span class="vibe-caption">' + escapeHtml(s.caption) + "</span></div>" +
           "</div>"
         );
       }
       return (
         '<div class="vibe-cell' + (i === 0 ? " tall" : "") + '">' +
         '<div class="vibe-placeholder">' +
-        '<div class="v-icon">' + s.icon + "</div>" +
-        '<div class="v-text">' + s.label + "</div>" +
+        '<div class="v-icon">' + escapeHtml(s.icon) + "</div>" +
+        '<div class="v-text">' + escapeHtml(s.label) + "</div>" +
         "</div>" +
         "</div>"
       );
@@ -163,7 +179,7 @@ export function generateTicketCode(bytes) {
  * @param {string} code
  */
 export function buildTicketUrl(baseUrl, code) {
-  return baseUrl + "?code=" + code;
+  return baseUrl + "?code=" + encodeURIComponent(code);
 }
 
 /**
@@ -178,32 +194,32 @@ export function buildTicketUrl(baseUrl, code) {
  */
 export function buildTicketEmailHtml(name, email, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, venue) {
   void email;
-  const eventShort = eventName.split(" ")[0].toUpperCase();
+  const eventShort = String(eventName || "").split(" ")[0].toUpperCase();
   return (
     '<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#03050e;color:#f0f2ff;padding:0;border-radius:16px;overflow:hidden;">' +
     '<div style="background:linear-gradient(135deg,rgba(0,212,255,0.15),rgba(123,97,255,0.15));padding:40px;text-align:center;border-bottom:1px solid rgba(0,212,255,0.15);">' +
-    '<div style="font-size:32px;letter-spacing:10px;font-weight:900;color:#00d4ff;">' + eventShort + "</div>" +
+    '<div style="font-size:32px;letter-spacing:10px;font-weight:900;color:#00d4ff;">' + escapeHtml(eventShort) + "</div>" +
     '<div style="font-size:11px;letter-spacing:4px;color:#6b728a;margin-top:6px;text-transform:uppercase;">Your Ticket Confirmation</div>' +
     "</div>" +
     '<div style="padding:40px;">' +
-    '<p style="font-size:16px;color:#f0f2ff;margin:0 0 12px;">Dear ' + name + ",</p>" +
+    '<p style="font-size:16px;color:#f0f2ff;margin:0 0 12px;">Dear ' + escapeHtml(name) + ",</p>" +
     '<p style="font-size:15px;color:#a0a8c0;line-height:1.8;margin:0 0 32px;">Please find below the link to your QR code and unique code for <strong style="color:#00d4ff;">' +
-    eventName +
+    escapeHtml(eventName) +
     "</strong>. Open it on your phone and present the QR code at the door for entry.</p>" +
     '<div style="text-align:center;margin-bottom:32px;">' +
-    '<a href="' + ticketUrl + '" style="background:linear-gradient(135deg,#00d4ff,#7b61ff);color:#000;text-decoration:none;padding:16px 40px;border-radius:50px;font-weight:800;letter-spacing:2px;font-size:14px;text-transform:uppercase;display:inline-block;">View My Ticket &amp; QR Code 🎟️</a>' +
+    '<a href="' + escapeHtml(ticketUrl) + '" style="background:linear-gradient(135deg,#00d4ff,#7b61ff);color:#000;text-decoration:none;padding:16px 40px;border-radius:50px;font-weight:800;letter-spacing:2px;font-size:14px;text-transform:uppercase;display:inline-block;">View My Ticket &amp; QR Code 🎟️</a>' +
     "</div>" +
     '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(0,212,255,0.2);border-radius:12px;padding:24px;text-align:center;margin-bottom:32px;">' +
     '<div style="font-size:10px;letter-spacing:4px;color:#6b728a;text-transform:uppercase;margin-bottom:10px;">Your Unique Code</div>' +
-    '<div style="font-size:30px;font-weight:900;letter-spacing:8px;color:#00d4ff;font-family:monospace;">' + ticketCode + "</div>" +
-    '<div style="font-size:12px;color:#6b728a;margin-top:8px;">' + ticketType + " &nbsp;·&nbsp; R" + ticketPrice + "</div>" +
+    '<div style="font-size:30px;font-weight:900;letter-spacing:8px;color:#00d4ff;font-family:monospace;">' + escapeHtml(ticketCode) + "</div>" +
+    '<div style="font-size:12px;color:#6b728a;margin-top:8px;">' + escapeHtml(ticketType) + " &nbsp;·&nbsp; R" + escapeHtml(ticketPrice) + "</div>" +
     "</div>" +
     '<p style="font-size:13px;color:#6b728a;line-height:1.6;text-align:center;margin-bottom:40px;">If the button above doesn\'t work, copy this link into your browser:<br/><span style="color:#00d4ff;">' +
-    ticketUrl +
+    escapeHtml(ticketUrl) +
     "</span></p>" +
     '<div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:24px;">' +
     '<p style="font-size:14px;color:#6b728a;margin:0 0 4px;">Groovy Night,</p>' +
-    '<p style="font-size:15px;color:#f0f2ff;font-weight:700;margin:0;">' + venue + "</p>" +
+    '<p style="font-size:15px;color:#f0f2ff;font-weight:700;margin:0;">' + escapeHtml(venue) + "</p>" +
     "</div></div>" +
     '<div style="background:rgba(0,0,0,0.3);padding:20px;text-align:center;border-top:1px solid rgba(255,255,255,0.05);">' +
     '<span style="font-size:10px;letter-spacing:3px;color:rgba(107,114,138,0.6);">POWERED BY </span><span style="font-size:10px;letter-spacing:3px;font-weight:800;color:#00d4ff;">PULSEA™</span>' +
@@ -224,7 +240,7 @@ export function buildTicketEmailHtml(name, email, ticketCode, ticketType, ticket
 export function buildWhatsAppFallbackMessage(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, note) {
   void phone;
   return (
-    "🎟️ *CONFIRMED: " + eventName.toUpperCase() + "*\n\n" +
+    "🎟️ *CONFIRMED: " + String(eventName || "").toUpperCase() + "*\n\n" +
     "👤 *Guest:* " + name + "\n" +
     "🎫 *Ticket:* " + ticketType + "\n" +
     "🔑 *Code:* " + ticketCode + "\n" +
@@ -248,21 +264,21 @@ export function buildSuccessMessageHtml(method, emailOk, email, ticketCode, tick
   if (method === "email") {
     if (emailOk) {
       return (
-        "Your ticket & QR code has been sent to <strong style=\"color:#00d4ff\">" + email + "</strong>.<br>" +
+        "Your ticket & QR code has been sent to <strong style=\"color:#00d4ff\">" + escapeHtml(email) + "</strong>.<br>" +
         "Check your inbox (and spam just in case).<br><br>" +
-        "See you at " + eventName + "! 💦🎶"
+        "See you at " + escapeHtml(eventName) + "! 💦🎶"
       );
     }
     return (
       "⚠️ Email delivery had an issue. Your ticket code is:<br>" +
-      '<strong style="color:#00d4ff;font-family:monospace;letter-spacing:4px">' + ticketCode + "</strong><br><br>" +
-      '<a href="' + ticketUrl + '" target="_blank" style="color:#00d4ff">Tap here to view your QR code 🎟️</a><br><br>' +
+      '<strong style="color:#00d4ff;font-family:monospace;letter-spacing:4px">' + escapeHtml(ticketCode) + "</strong><br><br>" +
+      '<a href="' + escapeHtml(ticketUrl) + '" target="_blank" style="color:#00d4ff">Tap here to view your QR code 🎟️</a><br><br>' +
       "Screenshot this or save the link. Show QR at the door."
     );
   }
   return (
     "Your ticket & QR code is on its way to your WhatsApp.<br><br>" +
-    "See you at " + eventName + "! 💦🎶"
+    "See you at " + escapeHtml(eventName) + "! 💦🎶"
   );
 }
 

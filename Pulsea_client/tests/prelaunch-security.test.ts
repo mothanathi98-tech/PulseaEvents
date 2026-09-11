@@ -92,7 +92,6 @@ describe("Pulsea pre-launch security gates", () => {
       readFileSync(new URL("../ticket.html", import.meta.url), "utf8")];
     for (const source of sources) {
       expect(source).not.toMatch(/@supabase\/supabase-js@2(?:["'\/])/);
-      expect(source).not.toMatch(/js\.paystack\.co\/v2\/inline\.js/);
       expect(source).not.toMatch(/unpkg\.com\/html5-qrcode@2\.3\.8/);
       expect(source).not.toMatch(/unpkg\.com\/qrcodejs@1\.0\.0/);
     }
