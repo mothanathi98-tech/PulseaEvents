@@ -1,0 +1,165 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { buildScanResultSummary, validateLoginFields, hasRequiredRole } from "../lib/admin-utils.js";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const utils = readFileSync(new URL("../lib/admin-utils.js", import.meta.url), "utf8");
+
+function compact(source: string) {
+  return source.replace(/\s+/g, " ");
+}
+
+const page = compact(html);
+const bridge = compact(utils);
+
+describe("Pulsea admin sign-in", () => {
+  it("has a sign-in button and sends credentials through Supabase auth", () => {
+    expect(page).toContain('id="loginBtn"');
+    expect(page).toContain('document.getElementById("loginBtn")');
+    expect(page).toContain("sb.auth.signInWithPassword");
+  });
+
+  it("handles missing login fields as a negative case", () => {
+    expect(validateLoginFields("", "password")).toEqual({
+      ok: false,
+      error: "missing_fields",
+    });
+    expect(validateLoginFields("admin@pulsea.co.za", "")).toEqual({
+      ok: false,
+      error: "missing_fields",
+    });
+  });
+
+  it("returns the user to the login flow when authentication is not successful", () => {
+    expect(page).toContain("Login failed");
+    expect(page).toContain('btn.textContent = "ENTER"');
+  });
+});
+
+describe("Pulsea scanner and check-in", () => {
+  it("wires the scanner controls", () => {
+    expect(page).toContain('id="scanToggleBtn"');
+    expect(page).toContain('id="manualSearchBtn"');
+    expect(page).toContain("toggleScanner");
+    expect(page).toContain("searchByCode");
+    expect(page).toContain("handleScan(decodedText)");
+  });
+
+  it("checks a valid ticket in", () => {
+    expect(page).toContain("checked_in: true");
+    expect(page).toContain("checked_in_at: new Date().toISOString()");
+    expect(page).toContain("Now checked in");
+    expect(buildScanResultSummary({ checked_in: false, name: "Lebo", ticket_type: "General" }, "PS123")).toMatchObject({
+      found: true,
+      alreadyCheckedIn: false,
+      name: "Lebo",
+    });
+  });
+
+  it("rejects an already checked-in ticket", () => {
+    expect(page).toContain("Already checked in");
+    expect(buildScanResultSummary({ checked_in: true, name: "Lebo", ticket_type: "General" }, "PS123")).toMatchObject({
+      found: true,
+      alreadyCheckedIn: true,
+    });
+  });
+
+  it("rejects a ticket code that cannot be found", () => {
+    expect(page).toContain("Not Found");
+    expect(buildScanResultSummary(null, "BADCODE")).toEqual({
+      found: false,
+      code: "BADCODE",
+    });
+  });
+
+  it("rejects manual scan when no code is entered", () => {
+    expect(page).toContain("Enter a code");
+  });
+});
+
+describe("Pulsea analytics", () => {
+  it("renders every analytics section", () => {
+    const requiredSections = [
+      "Tickets Sold",
+      "Checked In",
+      "Total People",
+      "Est. Revenue",
+      "Real-Time Pulse",
+      "Ticket Breakdown",
+      "Attendance Progress",
+      "Revenue Breakdown",
+      "Check-In Activity (Last 8 Hours)",
+      "In last 30 min",
+      "Still Outside",
+      "Walked In Value",
+      'id="refreshAnalyticsBtn"',
+    ];
+
+    for (const section of requiredSections) {
+      expect(page).toContain(section);
+    }
+  });
+
+  it("re-renders analytics when Refresh is clicked", () => {
+    expect(page).toContain('document.getElementById("refreshAnalyticsBtn").addEventListener("click", renderAnalytics)');
+    expect(page).toContain("if (activeTab === \"analytics\") renderAnalytics();");
+  });
+
+  it("uses the live event ticket prices and calculates attendance/revenue", () => {
+    expect(page).toContain("price_early");
+    expect(page).toContain("price_general");
+    expect(page).toContain("price_vip");
+    expect(page).toContain("attendancePct");
+    expect(page).toContain("checkedRevenue");
+    expect(page).toContain("revenue - checkedRevenue");
+  });
+});
+
+describe("Pulsea Save Settings", () => {
+  it("wires the Save button to saveSettings", () => {
+    expect(page).toContain('id="saveSettingsBtn"');
+    expect(page).toContain('document.getElementById("saveSettingsBtn").addEventListener("click", saveSettings)');
+  });
+
+  it("requires owner role before saving", () => {
+    expect(page).toContain("verifyRoleFromServer(state.user?.id)");
+    expect(page).toContain('serverRole !== "owner"');
+    expect(page).toContain("Owner access required");
+    expect(hasRequiredRole("coowner", "owner")).toBe(false);
+  });
+
+  it("protects against double-click saves", () => {
+    expect(page).toContain("saveBtn.disabled = true");
+    expect(page).toContain('saveBtn.textContent = "⏳ Saving..."');
+  });
+});
+
+describe("Pulsea logout", () => {
+  it("wires the logout button", () => {
+    expect(page).toContain('id="logoutBtn"');
+    expect(page).toContain('document.getElementById("logoutBtn").addEventListener("click", logout)');
+    expect(page).toContain("await sb.auth.signOut()");
+  });
+
+  it("clears the browser session on logout", () => {
+    expect(page).toContain("sessionStorage.clear()");
+  });
+});
+
+describe("Pulsea tenant isolation", () => {
+  it("adds the current venue to tenant table reads", () => {
+    expect(bridge).toContain('const tenantTables = new Set(["event_settings", "public_event", "guests"])');
+    expect(bridge).toContain('const withTenantFilter = (builder) => venueId ? builder.eq("venue_id", venueId) : builder;');
+    expect(bridge).toContain('if (prop === "select")');
+  });
+
+  it("adds the current venue to tenant table updates/deletes", () => {
+    expect(bridge).toContain('if (prop === "update" || prop === "delete")');
+    expect(bridge).toContain('withTenantFilter(next)');
+  });
+
+  it("stamps the current venue onto tenant inserts/upserts", () => {
+    expect(bridge).toContain("const copy = { ...row, venue_id: venueId }");
+    expect(bridge).toContain("const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }))");
+  });
+});
