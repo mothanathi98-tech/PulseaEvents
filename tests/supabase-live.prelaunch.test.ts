@@ -1,8 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 
-type SupabaseClient = ReturnType<typeof import("@supabase/supabase-js").createClient>;
-
 const url = process.env.PULSEA_TEST_SUPABASE_URL;
 const serviceRoleKey = process.env.PULSEA_TEST_SUPABASE_SERVICE_ROLE_KEY;
 const publishableKey = process.env.PULSEA_TEST_SUPABASE_PUBLISHABLE_KEY;
@@ -16,11 +14,11 @@ const securityEmail = `pulsea-security-${suffix}@test.invalid`;
 const attackerEmail = `pulsea-attacker-${suffix}@test.invalid`;
 const password = "PulseaTest!123456";
 
-let admin: SupabaseClient;
-let ownerA: SupabaseClient;
-let ownerB: SupabaseClient;
-let security: SupabaseClient;
-let attacker: SupabaseClient;
+let admin: any;
+let ownerA: any;
+let ownerB: any;
+let security: any;
+let attacker: any;
 let venueAId = "";
 let venueBId = "";
 let guestAId = "";
@@ -105,14 +103,14 @@ describeLive("Pulsea live Supabase authorization tests", () => {
     await admin.from("venues").delete().in("id", [venueAId, venueBId]);
     const users = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     for (const email of [ownerAEmail, ownerBEmail, securityEmail, attackerEmail]) {
-      const user = users.data.users.find((candidate) => candidate.email === email);
+      const user = users.data.users.find((candidate: any) => candidate.email === email);
       if (user) await admin.auth.admin.deleteUser(user.id);
     }
   });
 
   it("blocks profile self-promotion to owner", async () => {
     const { data: attackerUser } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const user = attackerUser.users.find((candidate) => candidate.email === attackerEmail)!;
+    const user = attackerUser.users.find((candidate: any) => candidate.email === attackerEmail)!;
     const result = await attacker.from("profiles").insert({
       id: user.id,
       email: attackerEmail,
