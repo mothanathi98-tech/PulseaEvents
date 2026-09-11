@@ -1,6 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WELT5EWM0Y"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-WELT5EWM0Y');
+</script>
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-59FJDW2G');</script>
+<!-- End Google Tag Manager -->
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>PULSEA</title>
@@ -150,6 +166,10 @@
 </style>
 </head>
 <body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-59FJDW2G"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
 
 <!-- LOADING -->
 <div id="loadingScreen">
@@ -227,6 +247,7 @@
 const SUPA_URL = "https://zmtowqobvcrghtnuossz.supabase.co";
 const SUPA_KEY = "sb_publishable_lccbyRTnve25INEuybQrGQ_WuWvQhFC";
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+window.sb = sb;
 
 // ─────────────────────────────
 // STORAGE — single source of truth for bucket name
@@ -235,22 +256,135 @@ const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 const STORAGE_BUCKET = "event-images";
 
 // ─────────────────────────────
-// STATE
+// DEFENSIVE UTILITY FALLBACKS
+// Ensures functions exported by lib/admin-bootstrap.js / lib/admin-utils.js
+// are immediately available even before module evaluation completes.
 // ─────────────────────────────
-let state = { user: null, role: null, isAuthenticated: false };
+const esc = window.esc || ((str) => String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"));
+const debounce = window.debounce || ((fn, delay) => { let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), delay); }; });
+const generateCode = window.generateCode || ((bytes = crypto.getRandomValues(new Uint8Array(8))) => {
+  const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return "PS" + Array.from(bytes).map(b => CODE_CHARS[b % CODE_CHARS.length]).join("");
+});
+const canAddDj = window.canAddDj || ((name, lineup) => { if (!name || !name.trim()) return { ok: false, error: "missing_name" }; if (lineup.length >= 50) return { ok: false, error: "max_reached" }; return { ok: true }; });
+const validateImageFile = window.validateImageFile || ((file) => {
+  if (!file) return { ok: false, error: "no_file" };
+  const allowed = ["image/jpeg", "image/png", "image/webp"];
+  if (!allowed.includes(file.type)) return { ok: false, error: "invalid_type" };
+  if ((file.size ?? 0) > 100 * 1024 * 1024) return { ok: false, error: "too_large" };
+  return { ok: true };
+});
+const previewElementSuffix = window.previewElementSuffix || ((slot) => {
+  const capMap = { banner: "Banner", flyer: "Flyer", gallery: "Gallery", slide4: "Slide4", slide5: "Slide5" };
+  return capMap[slot] || slot.charAt(0).toUpperCase() + slot.slice(1);
+});
+const imageFieldForSlot = window.imageFieldForSlot || ((slot) => {
+  const fieldMap = { banner: "img_banner", flyer: "img_flyer", gallery: "img_gallery", slide4: "img_slide4", slide5: "img_slide5" };
+  return fieldMap[slot] || "img_" + slot;
+});
 
 // ─────────────────────────────
-// UTILS — imported from lib/admin-utils.js
+// STATE (Tenant & User Identity)
 // ─────────────────────────────
+let state = {
+  user: null,
+  role: null,
+  venue_id: null,
+  venue: null,
+  isAuthenticated: false,
+};
 
 // ─────────────────────────────
-// SECURITY: Server-side role verification
-// Never trust the client-side role alone for sensitive operations
+// PROFILE & VENUE RESOLUTION
+// Resolves authenticated user's role and venue context from the database.
 // ─────────────────────────────
+async function loadUserProfile(userId) {
+  console.log("PULSEA USER ID:", userId);
+  if (!userId) {
+    return { role: "security", venue_id: null, venue: null };
+  }
+  try {
+    const { data, error } = await sb
+      .from("profiles")
+      .select("id, role, venue_id")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (error) {
+      console.warn("Could not retrieve profile:", error.message);
+      return { role: "security", venue_id: null, venue: null };
+    }
+
+    const role = data?.role || "security";
+    const venueId = data?.venue_id || null;
+    console.log("PULSEA PROFILE:", data);
+    console.log("PULSEA ROLE:", role, "VENUE:", venueId);
+    let venue = null;
+
+    if (venueId) {
+      try {
+        const { data: vData } = await sb
+          .from("venues")
+          .select("id, name, slug")
+          .eq("id", venueId)
+          .maybeSingle();
+        venue = vData || null;
+      } catch (vErr) {
+        console.warn("Could not retrieve venue info:", vErr);
+      }
+    }
+
+    return { role, venue_id: venueId, venue };
+  } catch (err) {
+    console.error("loadUserProfile error:", err);
+    return { role: "security", venue_id: null, venue: null };
+  }
+}
+
 async function verifyRoleFromServer(userId) {
-  const { data, error } = await sb.from("profiles").select("role").eq("id", userId).maybeSingle();
-  if (error || !data) return "security"; // fail-safe: minimum privilege
-  return data.role;
+  const profile = await loadUserProfile(userId);
+  return profile.role;
+}
+
+// ─────────────────────────────
+// VENUE-SCOPED DATABASE HELPERS
+// ─────────────────────────────
+async function getVenueEventSettings() {
+  if (!state.venue_id) return null;
+  try {
+    const { data, error } = await sb
+      .from("event_settings")
+      .select("*")
+      .eq("venue_id", state.venue_id)
+      .maybeSingle();
+    if (error) {
+      console.warn("getVenueEventSettings warning:", error.message);
+      return null;
+    }
+    return data || null;
+  } catch (err) {
+    console.error("getVenueEventSettings error:", err);
+    return null;
+  }
+}
+
+async function getVenuePublicEvent() {
+  if (!state.venue_id) return null;
+  try {
+    const { data, error } = await sb
+      .from("public_event")
+      .select("*")
+      .eq("venue_id", state.venue_id)
+      .maybeSingle();
+    if (error) {
+      console.warn("getVenuePublicEvent warning:", error.message);
+      return null;
+    }
+    return data || null;
+  } catch (err) {
+    console.error("getVenuePublicEvent error:", err);
+    return null;
+  }
 }
 
 // ─────────────────────────────
@@ -269,9 +403,11 @@ async function checkWhatsAppAvailable() {
 }
 
 async function sendTicketWhatsApp(guestId) {
-  const { data: g } = await sb.from("guests").select("*").eq("id", guestId).maybeSingle();
+  let gQuery = sb.from("guests").select("*").eq("id", guestId);
+  if (state.venue_id) gQuery = gQuery.eq("venue_id", state.venue_id);
+  const { data: g } = await gQuery.maybeSingle();
   if (!g) { showToast("Guest not found", "error"); return; }
-  const { data: ev } = await sb.from("event_settings").select("ev_name").eq("id", 1).maybeSingle();
+  const ev = await getVenueEventSettings();
   const btn = document.getElementById("wa-btn-" + guestId);
   if (btn) { btn.textContent = "⏳"; btn.disabled = true; }
   try {
@@ -301,6 +437,7 @@ async function sendTicketWhatsApp(guestId) {
 // ─────────────────────────────
 function showToast(message, type = "success") {
   const toast = document.getElementById("toast");
+  if (!toast) return;
   toast.textContent = message;
   toast.className = "";
   toast.classList.add("show", type);
@@ -314,12 +451,16 @@ function showScreen(id) {
   ["loginScreen", "signupScreen"].forEach(s => {
     if (s === id) return;
     const el = document.getElementById(s);
-    el.classList.remove("visible");
-    setTimeout(() => { el.style.display = "none"; }, 350);
+    if (el) {
+      el.classList.remove("visible");
+      setTimeout(() => { el.style.display = "none"; }, 350);
+    }
   });
   const target = document.getElementById(id);
-  target.style.display = "flex";
-  requestAnimationFrame(() => requestAnimationFrame(() => target.classList.add("visible")));
+  if (target) {
+    target.style.display = "flex";
+    requestAnimationFrame(() => requestAnimationFrame(() => target.classList.add("visible")));
+  }
 }
 
 // ─────────────────────────────
@@ -332,13 +473,20 @@ function renderApp() {
   const emailEl     = document.getElementById("userEmail");
 
   if (state.isAuthenticated) {
-    loginScreen.classList.remove("visible");
-    loginScreen.style.display = "none";
-    appShell.style.display    = "flex";
-    if (roleLabel) roleLabel.textContent = (state.role || "security").toUpperCase();
+    if (loginScreen) {
+      loginScreen.classList.remove("visible");
+      loginScreen.style.display = "none";
+    }
+    if (appShell) appShell.style.display = "flex";
+
+    const roleName = (state.role || "security").toUpperCase();
+    const venueName = state.venue?.name
+      ? ` · ${state.venue.name.toUpperCase()}`
+      : (state.venue_id ? " · VENUE ASSIGNED" : " · NO VENUE");
+    if (roleLabel) roleLabel.textContent = roleName + venueName;
     if (emailEl && state.user) emailEl.textContent = state.user.email;
 
-    // FIX: If owner is logged in, show 'owner' option in the signup role selector
+    // Show 'owner' option in signup role selector if logged-in user is owner
     const ownerOpt = document.getElementById("ownerRoleOption");
     if (state.role === "owner" && !ownerOpt) {
       const sel = document.getElementById("signupRole");
@@ -352,7 +500,7 @@ function renderApp() {
     renderTabs();
     loadEventSettings();
   } else {
-    appShell.style.display = "none";
+    if (appShell) appShell.style.display = "none";
     showScreen("loginScreen");
   }
 }
@@ -515,7 +663,9 @@ function startScanner() {
 async function searchByCode() {
   const code = document.getElementById("manualCode").value.trim().toUpperCase();
   if (!code) { showToast("Enter a code", "error"); return; }
-  const { data } = await sb.from("guests").select("*").ilike("code", code + "%");
+  let query = sb.from("guests").select("*").ilike("code", code + "%");
+  if (state.venue_id) query = query.eq("venue_id", state.venue_id);
+  const { data } = await query;
   showScanResult(data?.[0] || null, code);
 }
 
@@ -533,7 +683,9 @@ function showScanResult(guest, code) {
       <div style="margin-top:8px;font-size:14px;font-weight:700;">${guest.checked_in ? "⚠️ Already checked in" : "✅ Now checked in"}</div>
     `;
     if (!guest.checked_in) {
-      sb.from("guests").update({ checked_in: true, checked_in_at: new Date().toISOString() }).eq("id", guest.id).then(() => loadGuests());
+      let updateQuery = sb.from("guests").update({ checked_in: true, checked_in_at: new Date().toISOString() }).eq("id", guest.id);
+      if (state.venue_id) updateQuery = updateQuery.eq("venue_id", state.venue_id);
+      updateQuery.then(() => loadGuests());
     }
   } else {
     el.className = "scan-result not-found";
@@ -548,12 +700,16 @@ function showScanResult(guest, code) {
 async function handleScan(code) {
   const resultBox = document.getElementById("scanResult");
   if (resultBox) { resultBox.style.display = "block"; resultBox.innerHTML = "Checking..."; }
-  const { data } = await sb.from("guests").select("*").eq("code", code).maybeSingle();
+  let query = sb.from("guests").select("*").eq("code", code);
+  if (state.venue_id) query = query.eq("venue_id", state.venue_id);
+  const { data } = await query.maybeSingle();
   showScanResult(data || null, code);
 }
 
 async function manualCheckIn(id, name) {
-  await sb.from("guests").update({ checked_in: true, checked_in_at: new Date().toISOString() }).eq("id", id);
+  let updateQuery = sb.from("guests").update({ checked_in: true, checked_in_at: new Date().toISOString() }).eq("id", id);
+  if (state.venue_id) updateQuery = updateQuery.eq("venue_id", state.venue_id);
+  await updateQuery;
   showToast(name + " checked in ✅");
   loadGuests();
 }
@@ -562,9 +718,11 @@ async function manualCheckIn(id, name) {
 // ANALYTICS TAB — upgraded to 10/10
 // ─────────────────────────────
 async function renderAnalytics() {
-  // Pull live prices from event_settings — not hardcoded
-  const { data: ev }     = await sb.from("event_settings").select("*").eq("id", 1).maybeSingle();
-  const { data: guests } = await sb.from("guests").select("*");
+  // Pull live prices from event_settings scoped to venue
+  const ev = await getVenueEventSettings();
+  let guestsQuery = sb.from("guests").select("*");
+  if (state.venue_id) guestsQuery = guestsQuery.eq("venue_id", state.venue_id);
+  const { data: guests } = await guestsQuery;
 
   const prices = {
     "Early Bird": parseFloat(ev?.price_early   || 80),
@@ -712,8 +870,11 @@ async function renderAnalytics() {
   // ── REALTIME: auto-refresh analytics whenever any guest row changes ──
   // This means the moment a scan checks someone in, analytics updates live
   if (!analyticsChannel) {
-    analyticsChannel = sb.channel("analytics-guests")
-      .on("postgres_changes", { event: "*", schema: "public", table: "guests" }, () => {
+    const channelName = "analytics-guests-" + (state.venue_id || "all");
+    const changeOpts = { event: "*", schema: "public", table: "guests" };
+    if (state.venue_id) changeOpts.filter = `venue_id=eq.${state.venue_id}`;
+    analyticsChannel = sb.channel(channelName)
+      .on("postgres_changes", changeOpts, () => {
         // Only re-render if we're still on the analytics tab
         if (activeTab === "analytics") renderAnalytics();
       })
@@ -726,7 +887,7 @@ async function renderAnalytics() {
 // ─────────────────────────────
 function renderSettings() {
   const el = document.getElementById("mainContent");
-  if (state.role !== "owner") {
+  if (state.role !== "owner" && state.role !== "coowner") {
     el.innerHTML = `<div class="empty"><div class="empty-icon">🔒</div><div class="empty-text">Owner access only</div></div>`;
     return;
   }
@@ -836,8 +997,11 @@ function renderSettings() {
 // ─────────────────────────────
 async function saveSettings() {
   // FIX: Re-verify role from server before saving — no client-side-only trust
-  const serverRole = await verifyRoleFromServer(state.user?.id);
-  if (serverRole !== "owner") { showToast("Owner access required", "error"); return; }
+  const serverProfile = await loadUserProfile(state.user?.id);
+  if (serverProfile.role !== "owner" && serverProfile.role !== "coowner") {
+    showToast("Owner access required", "error");
+    return;
+  }
 
   // FIX: Disable button immediately to prevent double-tap saves
   const saveBtn = document.getElementById("saveSettingsBtn");
@@ -857,18 +1021,17 @@ async function saveSettings() {
     const payoutName   = document.getElementById("sAccountName")?.value || "";
 
     // ── Probe which optional columns exist before building payload ──────────
-    // This is the senior-dev approach: never send a column that isn't in the schema.
-    // We do a SELECT * on row id=1 and check what keys come back.
-    // Supabase only returns columns that exist — missing columns simply aren't in the object.
     let existingRow = {};
-    {
-      const { data: probe } = await sb.from("event_settings").select("*").eq("id", 1).maybeSingle();
+    if (state.venue_id) {
+      const { data: probe } = await sb.from("event_settings").select("*").eq("venue_id", state.venue_id).maybeSingle();
+      existingRow = probe || {};
+    } else {
+      const { data: probe } = await sb.from("event_settings").select("*").limit(1).maybeSingle();
       existingRow = probe || {};
     }
 
     // Base payload — columns we know always exist
     const payload = {
-      id: 1,
       ev_name: name, ev_date: date, ev_time: time, ev_location: location,
       price_early: priceEarly, price_general: priceGeneral, price_vip: priceVip,
       organiser_wa: orgWa,
@@ -877,6 +1040,8 @@ async function saveSettings() {
       payout_account_number: payoutAcc,
       payout_account_name: payoutName,
     };
+    if (existingRow.id) payload.id = existingRow.id;
+    if (state.venue_id) payload.venue_id = state.venue_id;
 
     // Optional image columns — only include if the column exists in the DB
     const imgCols = ["img_banner","img_flyer","img_gallery","img_slide4","img_slide5"];
@@ -886,7 +1051,6 @@ async function saveSettings() {
 
     // Countdown — always attempt to save. If the column doesn't exist yet,
     // Supabase will error on the main upsert below and we show the message.
-    // Once you run the ALTER TABLE SQL, this works automatically.
     const cdRaw = document.getElementById("sCountdown")?.value || "";
     if (cdRaw) {
       payload.countdown_target = new Date(cdRaw).toISOString();
@@ -899,14 +1063,18 @@ async function saveSettings() {
 
     // ── Sync to public_event — probe it too ──────────────────────────────────
     let existingPub = {};
-    {
-      const { data: probe } = await sb.from("public_event").select("*").eq("id", 1).maybeSingle();
+    if (state.venue_id) {
+      const { data: probe } = await sb.from("public_event").select("*").eq("venue_id", state.venue_id).maybeSingle();
+      existingPub = probe || {};
+    } else {
+      const { data: probe } = await sb.from("public_event").select("*").limit(1).maybeSingle();
       existingPub = probe || {};
     }
 
     // Build public_event payload — only send columns that actually exist in that table.
-    // We probed existingPub above; if a key isn't in it, the column doesn't exist yet.
-    const pubPayload = { id: 1 };
+    const pubPayload = {};
+    if (existingPub.id) pubPayload.id = existingPub.id;
+    if (state.venue_id) pubPayload.venue_id = state.venue_id;
 
     const pubBaseMap = {
       name:          name,
@@ -937,10 +1105,14 @@ async function saveSettings() {
       showToast("Saved to admin ✅ but Splash sync failed: " + pubErr.message, "error");
     } else {
       // Save dj_lineup via RPC — bypasses schema cache entirely
-      const { error: djErr } = await sb.rpc("update_public_event_lineup", {
-        p_lineup: JSON.stringify(Array.isArray(djLineup) ? djLineup : [])
-      });
-      if (djErr) console.warn("DJ lineup RPC (non-fatal):", djErr.message);
+      try {
+        const { error: djErr } = await sb.rpc("update_public_event_lineup", {
+          p_lineup: JSON.stringify(Array.isArray(djLineup) ? djLineup : [])
+        });
+        if (djErr) console.warn("DJ lineup RPC (non-fatal):", djErr.message);
+      } catch (rpcEx) {
+        console.warn("DJ lineup RPC exception:", rpcEx);
+      }
       showToast("Settings saved ✅");
     }
 
@@ -1041,13 +1213,21 @@ async function uploadEventImage(slot, input) {
 
     // Save URL to event_settings
     try {
-      const { error: settingsErr } = await sb.from("event_settings").upsert({ id: 1, [field]: publicUrl });
+      const ev = await getVenueEventSettings();
+      const settingsPayload = { [field]: publicUrl };
+      if (ev?.id) settingsPayload.id = ev.id;
+      if (state.venue_id) settingsPayload.venue_id = state.venue_id;
+      const { error: settingsErr } = await sb.from("event_settings").upsert(settingsPayload);
       if (settingsErr) console.warn("event_settings image save:", settingsErr.message);
     } catch(e) { console.warn("event_settings image save exception:", e.message); }
 
     // Sync URL to public_event
     try {
-      const { error: pubErr } = await sb.from("public_event").upsert({ id: 1, [field]: publicUrl });
+      const pub = await getVenuePublicEvent();
+      const pubPayload = { [field]: publicUrl };
+      if (pub?.id) pubPayload.id = pub.id;
+      if (state.venue_id) pubPayload.venue_id = state.venue_id;
+      const { error: pubErr } = await sb.from("public_event").upsert(pubPayload);
       if (pubErr) console.warn("public_event image save:", pubErr.message);
     } catch(e) { console.warn("public_event image save exception:", e.message); }
 
@@ -1071,7 +1251,7 @@ async function uploadEventImage(slot, input) {
 // LOAD SETTINGS INTO FORM
 // ─────────────────────────────
 async function loadSettingsIntoForm() {
-  const { data } = await sb.from("event_settings").select("*").eq("id", 1).maybeSingle();
+  const data = await getVenueEventSettings();
   if (!data) return;
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
   set("sName", data.ev_name); set("sDate", data.ev_date); set("sTime", data.ev_time);
@@ -1103,7 +1283,7 @@ async function loadSettingsIntoForm() {
 let djLineup = [];
 
 async function loadDJLineup() {
-  const { data } = await sb.from("event_settings").select("dj_lineup").eq("id", 1).maybeSingle();
+  const data = await getVenueEventSettings();
   djLineup = data?.dj_lineup || [];
   renderDJList();
 }
@@ -1136,13 +1316,28 @@ async function addDJ() {
   }
   djLineup.push({ name, time });
 
-  // Save only the DJ lineup column — don't blast the full settings payload
-  const { error } = await sb.from("event_settings")
-    .upsert({ id: 1, dj_lineup: djLineup });
-  if (error) { showToast("Failed to save DJ", "error"); djLineup.pop(); return; }
+  let saved = false;
+  try {
+    const { error: rpcErr } = await sb.rpc("update_public_event_lineup", {
+      p_lineup: JSON.stringify(djLineup)
+    });
+    if (!rpcErr) saved = true;
+  } catch (_) {}
 
-  // Sync to public_event so Splash sees the new lineup immediately
-  await sb.from("public_event").upsert({ id: 1, dj_lineup: djLineup });
+  if (!saved) {
+    const ev = await getVenueEventSettings();
+    const evPayload = { dj_lineup: djLineup };
+    if (ev?.id) evPayload.id = ev.id;
+    if (state.venue_id) evPayload.venue_id = state.venue_id;
+    const { error } = await sb.from("event_settings").upsert(evPayload);
+    if (error) { showToast("Failed to save DJ", "error"); djLineup.pop(); return; }
+
+    const pub = await getVenuePublicEvent();
+    const pubPayload = { dj_lineup: djLineup };
+    if (pub?.id) pubPayload.id = pub.id;
+    if (state.venue_id) pubPayload.venue_id = state.venue_id;
+    await sb.from("public_event").upsert(pubPayload);
+  }
 
   document.getElementById("djName").value = "";
   document.getElementById("djTime").value = "";
@@ -1152,10 +1347,30 @@ async function addDJ() {
 
 async function removeDJ(i) {
   djLineup.splice(i, 1);
-  const { error } = await sb.from("event_settings")
-    .upsert({ id: 1, dj_lineup: djLineup });
-  if (error) { showToast("Failed to remove DJ", "error"); return; }
-  await sb.from("public_event").upsert({ id: 1, dj_lineup: djLineup });
+
+  let saved = false;
+  try {
+    const { error: rpcErr } = await sb.rpc("update_public_event_lineup", {
+      p_lineup: JSON.stringify(djLineup)
+    });
+    if (!rpcErr) saved = true;
+  } catch (_) {}
+
+  if (!saved) {
+    const ev = await getVenueEventSettings();
+    const evPayload = { dj_lineup: djLineup };
+    if (ev?.id) evPayload.id = ev.id;
+    if (state.venue_id) evPayload.venue_id = state.venue_id;
+    const { error } = await sb.from("event_settings").upsert(evPayload);
+    if (error) { showToast("Failed to remove DJ", "error"); return; }
+
+    const pub = await getVenuePublicEvent();
+    const pubPayload = { dj_lineup: djLineup };
+    if (pub?.id) pubPayload.id = pub.id;
+    if (state.venue_id) pubPayload.venue_id = state.venue_id;
+    await sb.from("public_event").upsert(pubPayload);
+  }
+
   renderDJList();
   showToast("DJ removed");
 }
@@ -1164,7 +1379,7 @@ async function removeDJ(i) {
 // EVENT SETTINGS BANNER
 // ─────────────────────────────
 async function loadEventSettings() {
-  const { data } = await sb.from("event_settings").select("*").eq("id", 1).maybeSingle();
+  const data = await getVenueEventSettings();
   if (!data) return;
   document.getElementById("bannerDay").textContent      = data.ev_date     || "—";
   document.getElementById("bannerTime").textContent     = data.ev_time     || "—";
@@ -1194,10 +1409,12 @@ async function addGuest() {
   const code = generateCode();
 
   try {
-    const { error } = await sb.from("guests").insert({
+    const guestPayload = {
       name: name + (surname ? " " + surname : ""),
       phone, ticket_type: ticket, plus_ones: plusOnes, code, checked_in: false
-    });
+    };
+    if (state.venue_id) guestPayload.venue_id = state.venue_id;
+    const { error } = await sb.from("guests").insert(guestPayload);
     if (error) throw error;
     showToast("Guest added 🎉");
     document.getElementById("guestName").value    = "";
@@ -1221,6 +1438,7 @@ let analyticsChannel = null;
 
 async function loadGuests(filter = "all", search = "") {
   let query = sb.from("guests").select("id, name, phone, ticket_type, code, plus_ones, checked_in").order("created_at", { ascending: false });
+  if (state.venue_id) query = query.eq("venue_id", state.venue_id);
   if (filter === "pending") query = query.eq("checked_in", false);
   if (filter === "in")      query = query.eq("checked_in", true);
   if (search)               query = query.ilike("name", "%" + search + "%");
@@ -1266,8 +1484,11 @@ async function loadGuests(filter = "all", search = "") {
   });
 
   if (!guestsChannel) {
-    guestsChannel = sb.channel("guests")
-      .on("postgres_changes", { event: "*", schema: "public", table: "guests" }, () => loadGuests(filter, search))
+    const channelName = "guests-" + (state.venue_id || "all");
+    const changeOpts = { event: "*", schema: "public", table: "guests" };
+    if (state.venue_id) changeOpts.filter = `venue_id=eq.${state.venue_id}`;
+    guestsChannel = sb.channel(channelName)
+      .on("postgres_changes", changeOpts, () => loadGuests(filter, search))
       .subscribe();
   }
 }
@@ -1341,8 +1562,13 @@ async function doLogin() {
   state.user = data.user;
   state.isAuthenticated = true;
 
-  // FIX: Always fetch role from DB — never trust a cached/stale role
-  state.role = await verifyRoleFromServer(data.user.id);
+  // Load user profile and venue context
+  const profile = await loadUserProfile(data.user.id);
+  state.role = profile.role;
+  state.venue_id = profile.venue_id;
+  state.venue = profile.venue;
+  globalThis.__PULSEA_VENUE_ID = profile.venue_id;
+
   showToast("Login successful", "success");
   renderApp();
 }
@@ -1381,7 +1607,12 @@ async function updatePassword() {
   if (error) { showToast("Error updating password", "error"); return; }
   showToast("Password updated ✅", "success");
   await sb.auth.signOut();
-  state.user = null; state.role = null; state.isAuthenticated = false;
+  state.user = null;
+  state.role = null;
+  state.venue_id = null;
+  state.venue = null;
+  state.isAuthenticated = false;
+  globalThis.__PULSEA_VENUE_ID = null;
   document.getElementById("appShell").style.display = "none";
   document.getElementById("loginPw").value = "";
   showScreen("loginScreen");
@@ -1394,9 +1625,14 @@ async function logout() {
   if (!confirm("Logout?")) return;
   await sb.auth.signOut();
   sessionStorage.clear();
-  if (guestsChannel)   { sb.removeChannel(guestsChannel);   guestsChannel   = null; }
+  if (guestsChannel)    { sb.removeChannel(guestsChannel);    guestsChannel    = null; }
   if (analyticsChannel) { sb.removeChannel(analyticsChannel); analyticsChannel = null; }
-  state.user = null; state.role = null; state.isAuthenticated = false;
+  state.user = null;
+  state.role = null;
+  state.venue_id = null;
+  state.venue = null;
+  state.isAuthenticated = false;
+  globalThis.__PULSEA_VENUE_ID = null;
   document.getElementById("loginPw").value = "";
   document.getElementById("loginError").textContent = "";
   renderApp();
@@ -1410,13 +1646,15 @@ async function logout() {
 async function signUpUser(email, password, role) {
   // Re-verify from server: only an authenticated owner can create another owner
   if (role === "owner") {
-    const serverRole = await verifyRoleFromServer(state.user?.id);
-    if (serverRole !== "owner") { showToast("Only an owner can create owner accounts", "error"); return; }
+    const serverProfile = await loadUserProfile(state.user?.id);
+    if (serverProfile.role !== "owner") { showToast("Only an owner can create owner accounts", "error"); return; }
   }
   const { data, error } = await sb.auth.signUp({ email, password });
   if (error) { showToast(error.message, "error"); return; }
   if (data?.user) {
-    const { error: profileError } = await sb.from("profiles").insert({ id: data.user.id, role });
+    const profilePayload = { id: data.user.id, role };
+    if (state.venue_id) profilePayload.venue_id = state.venue_id;
+    const { error: profileError } = await sb.from("profiles").insert(profilePayload);
     if (profileError) { showToast("Account created but role assignment failed — contact support", "error"); return; }
   }
   showToast("Account created! 🎉", "success");
@@ -1425,27 +1663,31 @@ async function signUpUser(email, password, role) {
 // ─────────────────────────────
 // BOOT
 // ─────────────────────────────
-window.addEventListener("load", bootApp);
+let isBooted = false;
 
 async function bootApp() {
+  if (isBooted) return;
+  isBooted = true;
+
   try {
-    document.getElementById("loginEmail").value = localStorage.getItem("lastEmail") || "";
+    const emailInput = document.getElementById("loginEmail");
+    if (emailInput) emailInput.value = localStorage.getItem("lastEmail") || "";
 
-    document.getElementById("loginBtn").addEventListener("click", doLogin);
-    document.getElementById("loginEmail").addEventListener("keyup", e => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("loginPw").focus(); } });
-    document.getElementById("loginPw").addEventListener("keyup", e => { if (e.key === "Enter") { e.preventDefault(); doLogin(); } });
-    document.getElementById("loginPwToggle").addEventListener("click", () => {
+    document.getElementById("loginBtn")?.addEventListener("click", doLogin);
+    document.getElementById("loginEmail")?.addEventListener("keyup", e => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("loginPw")?.focus(); } });
+    document.getElementById("loginPw")?.addEventListener("keyup", e => { if (e.key === "Enter") { e.preventDefault(); doLogin(); } });
+    document.getElementById("loginPwToggle")?.addEventListener("click", () => {
       const inp = document.getElementById("loginPw");
-      inp.type = inp.type === "password" ? "text" : "password";
+      if (inp) inp.type = inp.type === "password" ? "text" : "password";
     });
-    document.getElementById("logoutBtn").addEventListener("click", logout);
-    document.getElementById("goSignup").addEventListener("click", () => showScreen("signupScreen"));
-    document.getElementById("backToLogin").addEventListener("click", () => showScreen("loginScreen"));
+    document.getElementById("logoutBtn")?.addEventListener("click", logout);
+    document.getElementById("goSignup")?.addEventListener("click", () => showScreen("signupScreen"));
+    document.getElementById("backToLogin")?.addEventListener("click", () => showScreen("loginScreen"));
 
-    document.getElementById("signupBtn").addEventListener("click", async () => {
-      const email = document.getElementById("signupEmail").value.trim();
-      const pw    = document.getElementById("signupPw").value;
-      const role  = document.getElementById("signupRole").value;
+    document.getElementById("signupBtn")?.addEventListener("click", async () => {
+      const email = document.getElementById("signupEmail")?.value.trim();
+      const pw    = document.getElementById("signupPw")?.value;
+      const role  = document.getElementById("signupRole")?.value;
       if (!email || !pw) { showToast("Fill all fields", "error"); return; }
       if (pw.length < 8) { showToast("Password must be at least 8 characters", "error"); return; }
       await signUpUser(email, pw, role);
@@ -1453,26 +1695,46 @@ async function bootApp() {
     });
 
     if (window.location.href.includes("type=recovery") || window.location.href.includes("#reset")) {
-      renderResetPassword(); stopLoading(); return;
+      renderResetPassword();
+      return;
     }
 
-    const { data, error } = await sb.auth.getSession();
-    if (!error && data.session) {
-      const user = data.session.user;
-      state.user = user;
-      state.isAuthenticated = true;
-      // FIX: Always re-verify role from server on session restore
-      state.role = await verifyRoleFromServer(user.id);
+    try {
+      const sessionPromise = sb.auth.getSession();
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Auth timeout")), 3500));
+      const { data, error } = await Promise.race([sessionPromise, timeoutPromise]);
+
+      if (!error && data?.session?.user) {
+        const user = data.session.user;
+        state.user = user;
+        state.isAuthenticated = true;
+
+        const profile = await loadUserProfile(user.id);
+        state.role = profile.role;
+        state.venue_id = profile.venue_id;
+        state.venue = profile.venue;
+        globalThis.__PULSEA_VENUE_ID = profile.venue_id;
+      }
+    } catch (sessionErr) {
+      console.warn("Session check skipped or timed out:", sessionErr.message);
     }
 
     renderApp();
     checkWhatsAppAvailable();
 
-  } catch {
+  } catch (err) {
+    console.error("bootApp error:", err);
     renderApp();
   } finally {
     stopLoading();
   }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootApp);
+  window.addEventListener("load", bootApp);
+} else {
+  bootApp();
 }
 </script>
 </body>
