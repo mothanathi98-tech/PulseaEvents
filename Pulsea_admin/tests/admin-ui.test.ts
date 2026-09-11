@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildScanResultSummary, validateLoginFields, hasRequiredRole } from "../lib/admin-utils.js";
+import { buildScanResultSummary, validateLoginFields, hasRequiredRole, validatePassword } from "../lib/admin-utils.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const utils = readFileSync(new URL("../lib/admin-utils.js", import.meta.url), "utf8");
@@ -33,6 +33,48 @@ describe("Pulsea admin sign-in", () => {
   it("returns the user to the login flow when authentication is not successful", () => {
     expect(page).toContain("Login failed");
     expect(page).toContain('btn.textContent = "ENTER"');
+  });
+});
+
+describe("Pulsea Create Account", () => {
+  it("has a Create Account button and wires it to the signup screen", () => {
+    expect(page).toContain('id="goSignup"');
+    expect(page).toContain('document.getElementById("goSignup").addEventListener');
+    expect(page).toContain('showScreen("signupScreen")');
+  });
+
+  it("has the signup form and submits through Supabase auth", () => {
+    expect(page).toContain('id="signupScreen"');
+    expect(page).toContain('id="signupEmail"');
+    expect(page).toContain('id="signupPw"');
+    expect(page).toContain('id="signupBtn"');
+    expect(page).toContain("sb.auth.signUp");
+  });
+
+  it("rejects a weak signup password as a negative case", () => {
+    expect(validatePassword("1234567")).toEqual({ ok: false, error: "too_short" });
+  });
+
+  it("does not expose Owner in public signup markup", () => {
+    expect(page).toContain('value="coowner"');
+    expect(page).toContain('value="security"');
+    expect(page).not.toContain('<option value="owner">');
+  });
+});
+
+describe("Pulsea forgot password", () => {
+  it("has the forgot password control and handler", () => {
+    expect(page).toContain('id="forgotPwLink"');
+    expect(page).toContain("sendResetEmail");
+  });
+
+  it("uses Supabase password reset", () => {
+    expect(page).toContain("sb.auth.resetPasswordForEmail");
+    expect(page).toContain("redirectTo: window.location.origin");
+  });
+
+  it("handles an empty email as a negative case", () => {
+    expect(page).toContain("Enter your email first");
   });
 });
 
@@ -161,5 +203,31 @@ describe("Pulsea tenant isolation", () => {
   it("stamps the current venue onto tenant inserts/upserts", () => {
     expect(bridge).toContain("const copy = { ...row, venue_id: venueId }");
     expect(bridge).toContain("const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }))");
+  });
+
+  it("prevents client writes from choosing a different tenant", () => {
+    expect(bridge).toContain("const copy = { ...row, venue_id: venueId }");
+    expect(bridge).toContain("const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }))");
+    expect(bridge).toContain('withTenantFilter(next)');
+  });
+
+  it("keeps tenant identity out of privileged client-controlled role fields", () => {
+    expect(page).toContain("profile.venue_id");
+    expect(page).toContain("globalThis.__PULSEA_VENUE_ID = profile.venue_id");
+    expect(bridge).toContain('originalFrom("profiles").select("venue_id")');
+  });
+});
+
+describe("Pulsea security honeypot", () => {
+  it("keeps the decoy separate from the real authentication flow", () => {
+    expect(page).toContain("Login failed");
+    expect(page).not.toContain("security-honeypot");
+  });
+
+  it("does not send passwords to the honeypot endpoint", () => {
+    const honeypot = readFileSync(new URL("../../Pulsea_honeypot/index.html", import.meta.url), "utf8");
+    const compactHoneypot = compact(honeypot);
+    expect(compactHoneypot).toContain("Deliberately do NOT send or store the password.");
+    expect(compactHoneypot).not.toContain('body: JSON.stringify({ password');
   });
 });
