@@ -156,12 +156,13 @@ describe("renderLineupHtml", () => {
     expect(html).toContain("🎶");
   });
 
-  it("currently exposes raw HTML in DJ data", () => {
+  it("escapes untrusted HTML in DJ data", () => {
     const html = renderLineupHtml([
       { name: '<img src=x onerror=alert(1)>' },
     ]);
 
-    expect(html).toContain('<img src=x onerror=alert(1)>');
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
   });
 });
 
@@ -211,18 +212,19 @@ describe("renderGalleryHtml", () => {
   });
 
   it("returns null when every gallery slot is missing", () => {
-  const html = renderGalleryHtml([
-    {
-      url: "",
-      label: "Event Banner",
-      icon: "🌊",
-      caption: "Main Visual",
-    },
-  ]);
+    const html = renderGalleryHtml([
+      {
+        url: "",
+        label: "Event Banner",
+        icon: "🌊",
+        caption: "Main Visual",
+      },
+    ]);
 
-  expect(html).toBeNull();
-});
-  it("currently inserts gallery URLs without sanitization", () => {
+    expect(html).toBeNull();
+  });
+
+  it("does not allow javascript URLs in gallery rendering", () => {
     const html = renderGalleryHtml([
       {
         url: 'javascript:alert("x")',
@@ -232,7 +234,7 @@ describe("renderGalleryHtml", () => {
       },
     ]);
 
-    expect(html).toContain('javascript:alert("x")');
+    expect(html).not.toContain('javascript:alert("x")');
   });
 });
 
@@ -320,8 +322,8 @@ describe("buildTicketUrl", () => {
     ).toBe("https://app.test/ticket.html?code=PSABC12");
   });
 
-  it("does not encode the code automatically", () => {
-    expect(buildTicketUrl("/ticket", "PS ABC")).toBe("/ticket?code=PS ABC");
+  it("encodes unsafe characters in the ticket code", () => {
+    expect(buildTicketUrl("/ticket", "PS ABC")).toBe("/ticket?code=PS%20ABC");
   });
 });
 
@@ -348,7 +350,7 @@ describe("buildTicketEmailHtml", () => {
     expect(html).toContain("PULSEA");
   });
 
-  it("currently inserts customer input directly into HTML", () => {
+  it("escapes customer input before inserting it into HTML", () => {
     const html = buildTicketEmailHtml(
       '<img src=x onerror=alert(1)>',
       "x@test.com",
@@ -360,7 +362,8 @@ describe("buildTicketEmailHtml", () => {
       "Venue",
     );
 
-    expect(html).toContain('<img src=x onerror=alert(1)>');
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
   });
 });
 
