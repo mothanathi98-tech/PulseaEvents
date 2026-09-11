@@ -135,6 +135,7 @@ function installVenueTenancyBridge() {
     };
 
     const tenantTables = new Set(["event_settings", "public_event", "guests"]);
+    const withTenantFilter = (builder) => venueId ? builder.eq("venue_id", venueId) : builder;
     const wrapBuilder = (builder, table) => {
       if (!builder || (typeof builder !== "object" && typeof builder !== "function")) return builder;
       return new Proxy(builder, {
@@ -142,11 +143,21 @@ function installVenueTenancyBridge() {
           const value = Reflect.get(target, prop, target);
           if (typeof value !== "function") return value;
           if (prop === "then" || prop === "catch" || prop === "finally") return value.bind(target);
+          if (prop === "select") {
+            return (...args) => {
+              const next = value.apply(target, args);
+              return wrapBuilder(tenantTables.has(table) ? withTenantFilter(next) : next, table);
+            };
+          }
+          if (prop === "update" || prop === "delete") {
+            return (...args) => {
+              const next = value.apply(target, args);
+              return wrapBuilder(tenantTables.has(table) ? withTenantFilter(next) : next, table);
+            };
+          }
           if (prop === "eq") {
             return (...args) => {
-              const next = tenantTables.has(table) && args[0] === "id" && args[1] === 1 && venueId
-                ? value.call(target, "venue_id", venueId)
-                : value.apply(target, args);
+              const next = value.apply(target, args);
               return wrapBuilder(next, table);
             };
           }
