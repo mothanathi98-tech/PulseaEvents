@@ -219,7 +219,7 @@ describe("Purchase-flow negative cases", () => {
 
   it("has explicit ticket insert error handling", () => {
     expect(client).toContain("insertRes.error");
-    expect(client).toContain("Ticket save failed").or.toContain("problem saving your ticket");
+    expect(client).toMatch(/Ticket save failed|problem saving your ticket/);
   });
 
   it("does not treat an email failure as a missing ticket", () => {
