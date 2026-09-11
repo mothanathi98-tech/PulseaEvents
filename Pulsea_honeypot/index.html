@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <title>PULSEA Security Gateway</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#08090d;color:#f3f6ff;font-family:Arial,sans-serif;display:grid;place-items:center;padding:24px}.card{width:min(420px,100%);background:#12151c;border:1px solid #293142;border-radius:18px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.45)}.logo{font-size:28px;font-weight:900;letter-spacing:6px}.sub{color:#8590a6;font-size:12px;letter-spacing:2px;text-transform:uppercase;margin:8px 0 24px}.notice{font-size:12px;line-height:1.5;color:#9ca7ba;background:#0d1016;border:1px solid #202735;border-radius:10px;padding:12px;margin-bottom:16px}.input{width:100%;padding:13px 14px;margin:0 0 10px;border-radius:10px;border:1px solid #30394a;background:#0d1016;color:#fff;outline:none}.btn{width:100%;padding:13px;border:0;border-radius:10px;background:#00d4ff;color:#001016;font-weight:800;cursor:pointer}.status{min-height:24px;margin-top:12px;font-size:12px;color:#9ca7ba}.foot{margin-top:18px;font-size:10px;color:#5d6678;text-align:center}
+  </style>
+</head>
+<body>
+  <main class="card" aria-label="PULSEA Security Gateway">
+    <div class="logo">PULSEA</div>
+    <div class="sub">Security Gateway</div>
+    <div class="notice">This is a monitored security gateway. Authentication is intentionally disabled on this endpoint.</div>
+    <form id="decoyForm">
+      <input class="input" id="username" name="username" autocomplete="off" placeholder="Admin email or username" maxlength="254" />
+      <input class="input" type="password" id="password" name="password" autocomplete="off" placeholder="Password" maxlength="128" />
+      <button class="btn" type="submit">Continue</button>
+    </form>
+    <div class="status" id="status" role="status"></div>
+    <div class="foot">PULSEA Security Monitoring</div>
+  </main>
+  <script>
+    const ENDPOINT = "https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/security-honeypot";
+    const form = document.getElementById("decoyForm");
+    const status = document.getElementById("status");
+
+    async function report(eventType, username = "") {
+      try {
+        await fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            event_type: eventType,
+            username: username.slice(0, 254),
+            path: location.pathname,
+          }),
+          keepalive: true,
+        });
+      } catch (_) {
+        // The decoy must remain harmless if monitoring is unavailable.
+      }
+    }
+
+    report("probe");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      // Deliberately do NOT send or store the password.
+      await report("login_attempt", username);
+      status.textContent = "Unable to complete request.";
+    });
+  </script>
+</body>
+</html>
