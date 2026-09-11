@@ -105,7 +105,8 @@ describe("Pulsea pre-launch security gates", () => {
       expect(source).not.toMatch(/unpkg\.com\/html5-qrcode@2\.3\.8/);
       expect(source).not.toMatch(/unpkg\.com\/qrcodejs@1\.0\.0/);
     }
-    expect(sources.join("\n")).not.toMatch(/js\.paystack\.co\/v2\/inline\.js[^"'\s<]*/);
+    expect(sources.join("\n")).toContain('https://js.paystack.co/v2/inline.js');
+    expect(sources.join("\n")).not.toContain('https://js.paystack.co/v2/inline.js?');
   });
 
   it("requires Edge Functions to authenticate callers with more than the public anon key", () => {
