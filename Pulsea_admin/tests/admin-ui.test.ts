@@ -212,10 +212,11 @@ describe("Pulsea tenant isolation", () => {
     expect(bridge).toContain('withTenantFilter(next)');
   });
 
-  it("keeps tenant identity out of privileged client-controlled role fields", () => {
-    expect(page).toContain("profile.venue_id");
-    expect(page).toContain("globalThis.__PULSEA_VENUE_ID = profile.venue_id");
+  it("resolves tenant identity from the authenticated profile and keeps it out of client-controlled role fields", () => {
     expect(bridge).toContain('originalFrom("profiles").select("venue_id")');
+    expect(bridge).toContain("venueId = data?.venue_id || null");
+    expect(bridge).toContain("globalThis.__PULSEA_VENUE_ID = venueId");
+    expect(bridge).not.toContain("role: profile.venue_id");
   });
 });
 
