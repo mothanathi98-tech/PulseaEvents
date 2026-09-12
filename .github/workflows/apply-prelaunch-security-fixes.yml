@@ -27,7 +27,7 @@ jobs:
           repo = Path('.')
 
           supabase_target = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js'
-          supabase_pattern = re.compile(r'<script src="https://cdn\\.jsdelivr\\.net/npm/@supabase/supabase-js@[^\"]+(?:/dist/umd/supabase(?:\\.min)?\\.js)?"></script>')
+          supabase_pattern = re.compile(r'<script src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@[^\"]+(?:/dist/umd/supabase(?:\.min)?\.js)?"></script>')
           files = [
               'Pulsea_client/index.html',
               'Pulsea_admin/index.html',
