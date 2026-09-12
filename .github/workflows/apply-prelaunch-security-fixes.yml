@@ -23,32 +23,34 @@ jobs:
           fi
           python3 <<'PY'
           from pathlib import Path
+          import re
           repo = Path('.')
 
-          client = repo / 'Pulsea_client/index.html'
-          text = client.read_text(encoding='utf-8')
-          text = text.replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>')
-          client.write_text(text, encoding='utf-8')
+          supabase_target = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js'
+          supabase_pattern = re.compile(r'<script src="https://cdn\\.jsdelivr\\.net/npm/@supabase/supabase-js@[^\"]+(?:/dist/umd/supabase(?:\\.min)?\\.js)?"></script>')
+          files = [
+              'Pulsea_client/index.html',
+              'Pulsea_admin/index.html',
+              'Pulsea_admin/scanner.html',
+              'ticket.html',
+              'Pulsea_client/ticket.html',
+          ]
+          for rel in files:
+              p = repo / rel
+              text = p.read_text(encoding='utf-8')
+              text = supabase_pattern.sub(f'<script src="{supabase_target}"></script>', text)
+              p.write_text(text, encoding='utf-8')
 
           admin = repo / 'Pulsea_admin/index.html'
           text = admin.read_text(encoding='utf-8')
           text = text.replace('<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" integrity="sha512-r6rDA7W6ZeQhvl8S7yRVQUKVHdexq+GAlNkNNqVC7YyIV+NwqCTJe2hDWCiffTyRNOeGEzRRJ9ifvRm/HCzGYg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>')
           text = text.replace('<script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>')
-          text = text.replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>')
           admin.write_text(text, encoding='utf-8')
 
           scanner = repo / 'Pulsea_admin/scanner.html'
           text = scanner.read_text(encoding='utf-8')
           text = text.replace('<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" integrity="sha512-r6rDA7W6ZeQhvl8S7yRVQUKVHdexq+GAlNkNNqVC7YyIV+NwqCTJe2hDWCiffTyRNOeGEzRRJ9ifvRm/HCzGYg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>')
-          text = text.replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>')
           scanner.write_text(text, encoding='utf-8')
-
-          for path in ['ticket.html', 'Pulsea_client/ticket.html']:
-            p = repo / path
-            text = p.read_text(encoding='utf-8')
-            text = text.replace('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>', '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>')
-            text = text.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>')
-            p.write_text(text, encoding='utf-8')
           PY
 
           SUPABASE_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js'
