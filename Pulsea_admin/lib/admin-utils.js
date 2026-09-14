@@ -16,8 +16,11 @@ export function debounce(fn, delay) {
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /** @param {Uint8Array} bytes */
-export function generateCode(bytes) { return "PS" + Array.from(bytes).map((b) => CODE_CHARS[b % CODE_CHARS.length]).join(""); }
-
+export function generateCode(bytes = crypto.getRandomValues(new Uint8Array(8))) {
+  return "PS" + Array.from(bytes)
+    .map((b) => CODE_CHARS[b % CODE_CHARS.length])
+    .join("");
+}
 /** @param {string} protocol @param {string} hostname */
 export function shouldShowHttpsWarning(protocol, hostname) { return protocol !== "https:" && hostname !== "localhost" && hostname !== "127.0.0.1"; }
 
@@ -97,17 +100,8 @@ export function validateLoginFields(email, password) { if (!email || !password) 
 /** @param {string} name @param {Array<{ name: string; time: string }>} lineup */
 export function canAddDj(name, lineup) { if (!name.trim()) return { ok: false, error: "missing_name" }; if (lineup.length >= 50) return { ok: false, error: "max_reached" }; return { ok: true }; }
 
-// Venue tenancy compatibility layer for the existing admin UI.
-function installVenueTenancyBridge() {
-  try {
-    if (typeof sb === "undefined" || !sb || sb.__pulseaVenueBridgeInstalled) return;
-    const originalFrom = sb.from.bind(sb);
-    const originalGetSession = sb.auth.getSession.bind(sb.auth);
-    const originalSignIn = sb.auth.signInWithPassword.bind(sb.auth);
-    const originalSignOut = sb.auth.signOut.bind(sb.auth);
-    let venueId = null;
-    globalThis.__PULSEA_VENUE_ID = null;
 
+<<<<<<< HEAD
     const resolveVenue = async (userId) => {
       if (!userId) { venueId = null; globalThis.__PULSEA_VENUE_ID = null; return null; }
       const { data, error } = await originalFrom("profiles").select("venue_id").eq("id", userId).maybeSingle();
@@ -200,3 +194,5 @@ function installVenueTenancyBridge() {
 }
 
 installVenueTenancyBridge();
+=======
+>>>>>>> 6bfc0eb (fixed the ticket creation and also whatapp number to venues)

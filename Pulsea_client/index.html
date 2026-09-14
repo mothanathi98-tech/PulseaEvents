@@ -679,20 +679,19 @@ function startCountdown() {
 // ── RSVP ─────────────────────────────────────────────────────────────────────
 // ── RSVP & PAYMENT ──────────────────────────────────────────────────────────
 async function submitRSVP() {
-  // 1. Collect Data
   var fName = document.getElementById('fName').value.trim();
   var fSurname = document.getElementById('fSurname').value.trim();
   var email = document.getElementById('fEmail').value.trim();
   var phone = document.getElementById('fPhone').value.trim();
-  var ticketValue = document.getElementById('fTicket').value; // e.g. "General – R120"
+  var ticketValue = document.getElementById('fTicket').value;
   var extras = document.getElementById('fExtras').value;
   var note = document.getElementById('fNote').value.trim();
+
   var fullName = (fName + ' ' + fSurname).trim();
 
-  // 2. Validation
-  if (!fullName || !phone || !email || !ticketValue) { 
-    alert('Please provide your name, email, WhatsApp number, and ticket type.'); 
-    return; 
+  if (!fullName || !phone || !email || !ticketValue) {
+    alert('Please provide your name, email, WhatsApp number, and ticket type.');
+    return;
   }
 
   var parsed = parseTicketSelection(ticketValue);
@@ -701,218 +700,381 @@ async function submitRSVP() {
 
   var btn = document.getElementById('submitBtn');
   var originalText = btn.textContent;
+
   btn.textContent = 'Processing...';
   btn.disabled = true;
 
-  // 3. Trigger Paystack
-  // 3. Initialize payment on the server.
-// The server decides the real ticket price.
-var paymentIntent;
 
-try {
-  var intentRes = await fetch(PAYMENT_INTENT_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      ticket_type: ticketType,
+   // 3. Create the payment intent on the server.
+  // The server decides the real ticket price.
+  var paymentIntent;
+
+  try {
+    console.log('Payment request body:', {
       buyer_name: fullName,
       buyer_email: email,
       buyer_phone: phone,
-      plus_ones: parseInt(extras) || 0
-    })
-  });
+      ticket_type: ticketType,
+      plus_ones: parseInt(extras) || 0,
+      venue_id: 'a0000000-0000-0000-0000-000000000001'
+    });
 
-  var intentBody = {};
+    var intentRes = await fetch(PAYMENT_INTENT_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + SUPA_KEY,
+        'apikey': SUPA_KEY
+      },
+      body: JSON.stringify({
+        buyer_name: fullName,
+        buyer_email: email,
+        buyer_phone: phone,
+        ticket_type: ticketType,
+        plus_ones: parseInt(extras) || 0,
+        venue_id: 'a0000000-0000-0000-0000-000000000001'
+      })
+    });
 
-  try {
-    intentBody = await intentRes.json();
-  } catch (_) {}
+    var intentBody = {};
 
-  if (
-    !intentRes.ok ||
-    !intentBody.success ||
-    !intentBody.access_code ||
-    !intentBody.reference
-  ) {
-    throw new Error(
-      intentBody.error || 'Unable to initialize payment'
-    );
+    try {
+      intentBody = await intentRes.json();
+    } catch (_) {}
+
+    console.log('create-payment-intent:', intentBody);
+
+    if (
+      !intentRes.ok ||
+      !intentBody.success ||
+      !intentBody.access_code ||
+      !intentBody.reference
+    ) {
+      throw new Error(
+        intentBody.error || 'Unable to initialize payment'
+      );
+    }
+
+    paymentIntent = intentBody;
+
+  } catch (err) {
+    console.error('Payment initialization failed:', err);
+
+    btn.textContent = originalText;
+    btn.disabled = false;
+
+    alert('Payment failed to start. Please try again.');
+    return;
   }
 
-  paymentIntent = intentBody;
+  // 4. Open Paystack using the server-created transaction.
+  try {
+    var paystack = new PaystackPop();
 
-} catch (err) {
-  console.error('Payment initialization failed:', err);
+    paystack.resumeTransaction(
+      paymentIntent.access_code,
+      {
+        onSuccess: async function(transaction) {
 
-  btn.textContent = originalText;
-  btn.disabled = false;
+          console.log('Paystack success:', transaction);
 
-  alert('Payment failed to start. Please try again.');
-  return;
-}
+          await completeRegistration(
+            fullName,
+            email,
+            phone,
+            ticketType,
+            ticketPrice,
+            extras,
+            note,
+            paymentIntent.reference
+          );
+        },
 
-// 4. Open Paystack using the server-created transaction.
-try {
-  const paystack = new PaystackPop();
+        onCancel: function() {
+          btn.textContent = originalText;
+          btn.disabled = false;
 
-  paystack.resumeTransaction(
-    paymentIntent.access_code,
-    {
-      onSuccess: function(transaction) {
-        completeRegistration(
-          fullName,
-          email,
-          phone,
-          ticketType,
-          ticketPrice,
-          extras,
-          note,
-          transaction.reference
-        );
-      },
+          alert(
+            'Payment cancelled. Please try again to secure your spot.'
+          );
+        },
 
-      onCancel: function() {
-        btn.textContent = originalText;
-        btn.disabled = false;
+        onError: function(error) {
+          console.error(
+            'Paystack payment error:',
+            error
+          );
 
-        alert(
-          'Payment cancelled. Please try again to secure your spot.'
-        );
-      },
+          btn.textContent = originalText;
+          btn.disabled = false;
 
-      onError: function(error) {
-        console.error(
-          'Paystack payment error:',
-          error
-        );
-
-        btn.textContent = originalText;
-        btn.disabled = false;
-
-        alert(
-          'Payment failed. Please try again or use another payment method.'
-        );
+          alert(
+            'Payment failed. Please try again or use another payment method.'
+          );
+        }
       }
+    );
+
+  } catch (err) {
+    console.error(
+      'Paystack checkout failed:',
+      err
+    );
+
+    btn.textContent = originalText;
+    btn.disabled = false;
+
+    alert('Payment failed. Please try again.');
+  }
+}
+  try {
+    // 1. Create a secure payment intent on Supabase
+    var intentRes = await fetch(
+      'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/create-payment-intent',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + SUPA_KEY,
+          'apikey': SUPA_KEY
+        },
+        body: JSON.stringify({
+          buyer_name: fullName,
+          buyer_email: email,
+          buyer_phone: phone,
+          ticket_type: ticketType,
+          plus_ones: parseInt(extras) || 0,
+          venue_id: 'a0000000-0000-0000-0000-000000000001'
+        })
+      }
+    );
+
+    var intentData = await intentRes.json();
+
+    console.log('create-payment-intent:', intentData);
+
+    if (!intentRes.ok || !intentData.success) {
+      throw new Error(
+        intentData.error || 'Unable to create payment intent'
+      );
     }
-  );
 
-} catch (err) {
-  console.error(
-    'Paystack checkout failed:',
-    err
-  );
+    // 2. Start Paystack using the server-created reference
+    var paystack = new PaystackPop();
 
-  btn.textContent = originalText;
-  btn.disabled = false;
+    paystack.resumeTransaction(
+      intentData.access_code,
+      {
+        onSuccess: async function(transaction) {
 
-  alert('Payment failed. Please try again.');
-}
-}
+          console.log('Paystack success:', transaction);
 
+          await completeRegistration(
+            fullName,
+            email,
+            phone,
+            ticketType,
+            ticketPrice,
+            extras,
+            note,
+            intentData.reference
+          );
+        },
+
+        onCancel: function() {
+          btn.textContent = originalText;
+          btn.disabled = false;
+
+          alert(
+            'Payment cancelled. Please try again to secure your spot.'
+          );
+        }
+      }
+    );
+
+  } catch (error) {
+
+    console.error('Payment initialization failed:', error);
+
+    btn.textContent = originalText;
+    btn.disabled = false;
+
+    alert(
+      'We could not start your payment. Please try again.'
+    );
+  }
 // ── REGISTRATION LOGIC (Runs after Payment) ──────────────────────────────────
 var EDGE_URL = 'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp';
 
 async function completeRegistration(name, email, phone, ticketType, ticketPrice, extras, note, ref) {
   var eventName = S.name || 'Your Event';
-  var venue     = S.location || 'The Venue';
 
-  var arr = new Uint8Array(5);
-  crypto.getRandomValues(arr);
-  var ticketCode = generateTicketCode(arr);
-  var ticketUrl = buildTicketUrl(TICKET_BASE_URL, ticketCode);
+  try {
+    // 1. Ask our secure backend to verify the payment
+    //    and create/finalize the ticket.
+    var verifyRes = await fetch(
+      'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/verify-payment',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + SUPA_KEY,
+          'apikey': SUPA_KEY
+        },
+        body: JSON.stringify({
+          reference: ref
+        })
+      }
+    );
 
-  // A. Save to Supabase
-  var guestRow = {
-    name:        name,
-    email:       email,
-    phone:       phone,
-    ticket_type: ticketType,
-    payment_ref: ref,
-    plus_ones:   parseInt(extras) || 0,
-    code:        ticketCode,
-    checked_in:  false
-  };
+    var verifyData = await verifyRes.json();
 
-  var insertRes = await sb.from('guests').insert(guestRow);
+    console.log('verify-payment response:', verifyData);
 
-  // If insert failed, it's likely email/payment_ref columns don't exist yet.
-  // Retry with only the guaranteed base columns so the guest is never lost.
-  if (insertRes.error) {
-    console.warn('Full insert failed, retrying without optional columns:', insertRes.error.message);
-    var fallbackRow = {
-      name:        name,
-      phone:       phone,
-      ticket_type: ticketType,
-      plus_ones:   parseInt(extras) || 0,
-      code:        ticketCode,
-      checked_in:  false
-    };
-    insertRes = await sb.from('guests').insert(fallbackRow);
+    if (!verifyRes.ok || !verifyData.success || !verifyData.ticket) {
+      console.error('Payment verification failed:', verifyData);
+
+      alert(
+        'Your payment was received, but we could not confirm your ticket yet. ' +
+        'Please screenshot this page and contact us. Reference: ' + ref
+      );
+
+      return;
+    }
+
+    // 2. The ticket was created by Supabase.
+    //    We use the authoritative ticket code returned by the backend.
+    var ticket = verifyData.ticket;
+    var ticketCode = ticket.code;
+
+    var ticketUrl = buildTicketUrl(
+      TICKET_BASE_URL,
+      ticketCode
+    );
+
+    console.log('Ticket confirmed:', ticket);
+
+    // 3. Deliver through the method selected by the customer.
+    var emailOk = true;
+    var whatsappOk = true;
+
+    if (deliveryMethod === 'email') {
+
+      // verify-payment already handles email delivery.
+      // We only need to tell the customer that it was sent.
+      emailOk = true;
+
+    } else {
+
+      // Send the confirmed ticket through WhatsApp.
+      whatsappOk = await sendTicketWhatsApp(
+        name,
+        phone,
+        ticketCode,
+        ticketType,
+        ticketPrice,
+        ticketUrl,
+        eventName,
+        ref,
+        note
+      );
+    }
+
+    // 4. Build the success message.
+    var subEl = document.getElementById('formSuccessSub');
+
+    if (subEl) {
+      if (deliveryMethod === 'email') {
+
+        subEl.innerHTML =
+          'Your payment was successful and your ticket has been sent to <strong>' +
+          email +
+          '</strong>.<br><br>' +
+          'Can’t access your email? ' +
+          '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
+          '<br><br>' +
+          'Ticket code: <strong>' + ticketCode + '</strong>';
+
+      } else {
+
+        if (whatsappOk) {
+
+          subEl.innerHTML =
+            'Your payment was successful and your ticket has been sent to WhatsApp.<br><br>' +
+            'Can’t find it? ' +
+            '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
+            '<br><br>' +
+            'Ticket code: <strong>' + ticketCode + '</strong>';
+
+        } else {
+
+          subEl.innerHTML =
+            'Your payment was successful and your ticket has been created.<br><br>' +
+            'We could not send the WhatsApp message automatically, but you can ' +
+            '<a href="' + ticketUrl + '" target="_blank">view your ticket here</a>.' +
+            '<br><br>' +
+            'Ticket code: <strong>' + ticketCode + '</strong>';
+        }
+      }
+    }
+
+    // 5. Show success screen.
+    setTimeout(function () {
+      document.getElementById('rsvpForm').style.display = 'none';
+      document.getElementById('formSuccess').style.display = 'block';
+      document
+        .getElementById('formSuccess')
+        .scrollIntoView({ behavior: 'smooth' });
+    }, 500);
+
+  } catch (error) {
+
+    console.error('completeRegistration error:', error);
+
+    alert(
+      'Your payment was successful, but we could not finish confirming your ticket. ' +
+      'Please contact us with reference: ' + ref
+    );
   }
-
-  if (insertRes.error) {
-    console.error('Insert failed (both attempts):', insertRes.error);
-    alert('⚠️ Your payment went through but we had a problem saving your ticket. Please screenshot this page and WhatsApp us immediately. Your reference is: ' + ref);
-    // Still try to deliver ticket
-  }
-
-  // B. Deliver ticket via chosen method
-  var emailOk = true;
-  if (deliveryMethod === 'email') {
-    emailOk = await sendTicketEmail(name, email, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, venue);
-  } else {
-    await sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, ref, note);
-  }
-
-  // C. Update success screen text based on delivery method + result
-  var subEl = document.getElementById('formSuccessSub');
-  if (subEl) {
-    subEl.innerHTML = buildSuccessMessageHtml(deliveryMethod, emailOk, email, ticketCode, ticketUrl, eventName);
-  }
-
-  setTimeout(function() {
-    document.getElementById('rsvpForm').style.display  = 'none';
-    document.getElementById('formSuccess').style.display = 'block';
-    document.getElementById('formSuccess').scrollIntoView({ behavior: 'smooth' });
-  }, 500);
 }
-
 // ── WHATSAPP DELIVERY ─────────────────────────────────────────────────────────
 async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, ref, note) {
-  var waSent = false;
   try {
     var waRes = await fetch(EDGE_URL, {
-      method:  'POST',
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + SUPA_KEY
       },
       body: JSON.stringify({
-        phone:       phone,
-        name:        name,
-        code:        ticketCode,
-        ticket_url:  ticketUrl,
+        phone: phone,
+        name: name,
+        code: ticketCode,
+        ticket_url: ticketUrl,
         ticket_type: ticketType,
-        event_name:  eventName,
-        price:       ticketPrice,
-        plus_ones:   0,
-      }),
+        event_name: eventName,
+        price: ticketPrice,
+        plus_ones: parseInt(document.getElementById('fExtras').value) || 0
+      })
     });
-    waSent = waRes.ok;
-  } catch (err) {
-    console.warn('WhatsApp Edge Function failed:', err);
-  }
 
-  // Fallback — open wa.me directly if Edge Function failed
-  if (!waSent) {
-    var orgPhone = (S.organiser_wa || '0670388044').replace(/\D/g, '');
-    var msg = buildWhatsAppFallbackMessage(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, note);
-    window.open('https://wa.me/' + orgPhone + '?text=' + encodeURIComponent(msg), '_blank');
+    if (!waRes.ok) {
+      var errorData = {};
+      try {
+        errorData = await waRes.json();
+      } catch (_) {}
+
+      console.error('WhatsApp delivery failed:', errorData);
+      return false;
+    }
+
+    return true;
+
+  } catch (err) {
+    console.error('WhatsApp Edge Function failed:', err);
+    return false;
   }
 }
-
 // ── EMAIL DELIVERY (via Resend) ───────────────────────────────────────────────
 async function sendTicketEmail(name, email, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, venue) {
   var emailHtml = buildTicketEmailHtml(name, email, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, venue);
