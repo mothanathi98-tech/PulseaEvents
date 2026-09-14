@@ -101,7 +101,6 @@ export function validateLoginFields(email, password) { if (!email || !password) 
 export function canAddDj(name, lineup) { if (!name.trim()) return { ok: false, error: "missing_name" }; if (lineup.length >= 50) return { ok: false, error: "max_reached" }; return { ok: true }; }
 
 
-<<<<<<< HEAD
     const resolveVenue = async (userId) => {
       if (!userId) { venueId = null; globalThis.__PULSEA_VENUE_ID = null; return null; }
       const { data, error } = await originalFrom("profiles").select("venue_id").eq("id", userId).maybeSingle();
@@ -186,7 +185,7 @@ export function canAddDj(name, lineup) { if (!name.trim()) return { ok: false, e
       });
     };
 
-    sb.from = (table) => wrapBuilder(originalFrom(table), table);
+        sb.from = (table) => wrapBuilder(originalFrom(table), table);
     sb.__pulseaVenueBridgeInstalled = true;
   } catch (error) {
     console.error("PULSEA venue bridge failed to install:", error);
@@ -194,5 +193,3 @@ export function canAddDj(name, lineup) { if (!name.trim()) return { ok: false, e
 }
 
 installVenueTenancyBridge();
-=======
->>>>>>> 6bfc0eb (fixed the ticket creation and also whatapp number to venues)
