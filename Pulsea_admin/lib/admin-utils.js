@@ -100,7 +100,16 @@ export function validateLoginFields(email, password) { if (!email || !password) 
 /** @param {string} name @param {Array<{ name: string; time: string }>} lineup */
 export function canAddDj(name, lineup) { if (!name.trim()) return { ok: false, error: "missing_name" }; if (lineup.length >= 50) return { ok: false, error: "max_reached" }; return { ok: true }; }
 
+// Venue tenancy compatibility layer
+function installVenueTenancyBridge() {
+  try {
+    if (typeof sb === "undefined" || !sb || sb.__pulseaVenueBridgeInstalled) return;
 
+    const originalFrom = sb.from.bind(sb);
+    const originalGetSession = sb.auth.getSession.bind(sb.auth);
+    const originalSignIn = sb.auth.signInWithPassword.bind(sb.auth);
+    const originalSignOut = sb.auth.signOut.bind(sb.auth);
+    let venueId = null;
     const resolveVenue = async (userId) => {
       if (!userId) { venueId = null; globalThis.__PULSEA_VENUE_ID = null; return null; }
       const { data, error } = await originalFrom("profiles").select("venue_id").eq("id", userId).maybeSingle();
