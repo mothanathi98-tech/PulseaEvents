@@ -494,7 +494,7 @@ footer{padding:48px 24px;text-align:center;border-top:1px solid var(--border);z-
   </p>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/@Supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="sha384-iLddHTLokph6Omwoyid4XKxHaWa6w41BnoEj0q5oOrzmYPpHIKt1wyjReA7s//pP" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="sha384-iLddHTLokph6Omwoyid4XKxHaWa6w41BnoEj0q5oOrzmYPpHIKt1wyjReA7s//pP" crossorigin="anonymous"></script>
 <script type="module" src="lib/client-bootstrap.js"></script>
 <script>
 var SUPA_URL = 'https://zmtowqobvcrghtnuossz.supabase.co';
@@ -516,6 +516,7 @@ function setDelivery(method) {
   document.getElementById('delivWA').classList.toggle('active', method === 'wa');
   document.getElementById('delivEmail').classList.toggle('active', method === 'email');
 }
+window.setDelivery = setDelivery;
 
 // ── GLOBAL STATE ─────────────────────────────────────────────────────────────
 var S = {};       // settings cache (populated from public_event)
@@ -827,82 +828,6 @@ async function submitRSVP() {
     alert('Payment failed. Please try again.');
   }
 }
-  try {
-    // 1. Create a secure payment intent on Supabase
-    var intentRes = await fetch(
-      'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/create-payment-intent',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + SUPA_KEY,
-          'apikey': SUPA_KEY
-        },
-        body: JSON.stringify({
-          buyer_name: fullName,
-          buyer_email: email,
-          buyer_phone: phone,
-          ticket_type: ticketType,
-          plus_ones: parseInt(extras) || 0,
-          venue_id: 'a0000000-0000-0000-0000-000000000001'
-        })
-      }
-    );
-
-    var intentData = await intentRes.json();
-
-    console.log('create-payment-intent:', intentData);
-
-    if (!intentRes.ok || !intentData.success) {
-      throw new Error(
-        intentData.error || 'Unable to create payment intent'
-      );
-    }
-
-    // 2. Start Paystack using the server-created reference
-    var paystack = new PaystackPop();
-
-    paystack.resumeTransaction(
-      intentData.access_code,
-      {
-        onSuccess: async function(transaction) {
-
-          console.log('Paystack success:', transaction);
-
-          await completeRegistration(
-            fullName,
-            email,
-            phone,
-            ticketType,
-            ticketPrice,
-            extras,
-            note,
-            intentData.reference
-          );
-        },
-
-        onCancel: function() {
-          btn.textContent = originalText;
-          btn.disabled = false;
-
-          alert(
-            'Payment cancelled. Please try again to secure your spot.'
-          );
-        }
-      }
-    );
-
-  } catch (error) {
-
-    console.error('Payment initialization failed:', error);
-
-    btn.textContent = originalText;
-    btn.disabled = false;
-
-    alert(
-      'We could not start your payment. Please try again.'
-    );
-  }
 // ── REGISTRATION LOGIC (Runs after Payment) ──────────────────────────────────
 var EDGE_URL = 'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp';
 
