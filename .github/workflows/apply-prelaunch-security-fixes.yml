@@ -31,7 +31,6 @@ jobs:
           files = [
               'Pulsea_client/index.html',
               'Pulsea_admin/index.html',
-              'Pulsea_admin/scanner.html',
               'Pulsea_client/ticket.html',
           ]
           for rel in files:
@@ -45,11 +44,6 @@ jobs:
           text = text.replace('<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" integrity="sha512-r6rDA7W6ZeQhvl8S7yRVQUKVHdexq+GAlNkNNqVC7YyIV+NwqCTJe2hDWCiffTyRNOeGEzRRJ9ifvRm/HCzGYg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>')
           text = text.replace('<script src="https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>')
           admin.write_text(text, encoding='utf-8')
-
-          scanner = repo / 'Pulsea_admin/scanner.html'
-          text = scanner.read_text(encoding='utf-8')
-          text = text.replace('<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>', '<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" integrity="sha512-r6rDA7W6ZeQhvl8S7yRVQUKVHdexq+GAlNkNNqVC7YyIV+NwqCTJe2hDWCiffTyRNOeGEzRRJ9ifvRm/HCzGYg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>')
-          scanner.write_text(text, encoding='utf-8')
           PY
 
           SUPABASE_URL='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js'
@@ -60,7 +54,7 @@ jobs:
           sri = "sha384-${SUPABASE_SRI}"
           target = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>'
           replacement = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="' + sri + '" crossorigin="anonymous"></script>'
-          for path in ['Pulsea_client/index.html', 'Pulsea_admin/index.html', 'Pulsea_admin/scanner.html', 'Pulsea_client/ticket.html']:
+          for path in ['Pulsea_client/index.html', 'Pulsea_admin/index.html', 'Pulsea_client/ticket.html']:
             p = Path(path)
             text = p.read_text(encoding='utf-8')
             text = text.replace(target, replacement)
@@ -71,7 +65,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Pulsea_client/index.html Pulsea_client/tests/prelaunch-security.test.ts Pulsea_admin/index.html Pulsea_admin/scanner.html Pulsea_client/ticket.html
+          git add Pulsea_client/index.html Pulsea_client/tests/prelaunch-security.test.ts Pulsea_admin/index.html Pulsea_client/ticket.html
           git diff --cached --quiet && exit 0
           git commit -m "ci: apply prelaunch payment and CDN hardening"
           git push
