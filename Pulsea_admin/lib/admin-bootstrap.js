@@ -75,4 +75,5 @@ window.addEventListener("unhandledrejection", (event) => {
   console.error("PULSEA Admin unhandled rejection:", event.reason);
 });
 
-export default bootstrapAdmin();
+const bootstrapResult = await bootstrapAdmin();
+export default bootstrapResult;
