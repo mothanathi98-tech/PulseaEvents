@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 const clientHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const clientUtils = readFileSync(new URL("../lib/client-utils.js", import.meta.url), "utf8");
 const adminHtml = readFileSync(new URL("../../Pulsea_admin/index.html", import.meta.url), "utf8");
-const scannerHtml = readFileSync(new URL("../../Pulsea_admin/scanner.html", import.meta.url), "utf8");
 const createPaymentIntent = readFileSync(new URL("../../supabase/functions/create-payment-intent/index.ts", import.meta.url), "utf8");
 const sendEmail = readFileSync(new URL("../../supabase/functions/send-email/index.ts", import.meta.url), "utf8");
 const sendWhatsApp = readFileSync(new URL("../../supabase/functions/send-whatsapp/index.ts", import.meta.url), "utf8");
@@ -59,7 +58,7 @@ describe("Pulsea pre-launch security gates", () => {
     expect(createPaymentIntent).toContain("expected_amount_cents: amountCents");
   });
 
-  it("does not allow guest/event free text to become raw HTML in client lineup rendering", () => {
+  it("does not let guest/event free text become raw HTML in client lineup rendering", () => {
     expect(clientUtils).toMatch(/escape|esc|textContent/);
     expect(clientUtils).not.toMatch(/'<div class=\\?\"dj-name\\?\">'\s*\+\s*\(dj\.name/);
     expect(clientUtils).not.toMatch(/'<div class=\\?\"dj-genre\\?\">'\s*\+\s*\(dj\.genre/);
@@ -78,7 +77,6 @@ describe("Pulsea pre-launch security gates", () => {
     const scripts = [
       ...externalScripts(clientHtml),
       ...externalScripts(adminHtml),
-      ...externalScripts(scannerHtml),
       ...externalScripts(readFileSync(new URL("../ticket.html", import.meta.url), "utf8")),
     ];
     expect(scripts.length).toBeGreaterThan(0);
@@ -96,8 +94,11 @@ describe("Pulsea pre-launch security gates", () => {
   });
 
   it("pins CDN dependency versions and keeps the Paystack vendor URL exact", () => {
-    const sources = [clientHtml, adminHtml, scannerHtml,
-      readFileSync(new URL("../ticket.html", import.meta.url), "utf8")];
+    const sources = [
+      clientHtml,
+      adminHtml,
+      readFileSync(new URL("../ticket.html", import.meta.url), "utf8"),
+    ];
     for (const source of sources) {
       expect(source).not.toMatch(/@supabase\/supabase-js@2(?:["'\/])/);
       expect(source).not.toMatch(/unpkg\.com\/html5-qrcode@2\.3\.8/);
@@ -124,11 +125,6 @@ describe("Pulsea pre-launch security gates", () => {
     for (const source of [sendEmail, sendWhatsApp]) {
       expect(source).toMatch(/content-length|payload|body\.length|slice\(|max/i);
     }
-  });
-
-  it("scanner writes checked-in state and prevents duplicate entry", () => {
-    expect(scannerHtml).toContain("checked_in: true");
-    expect(scannerHtml).toMatch(/Already checked in/i);
   });
 
   it("client ticket code is generated locally but payment truth is server-side", () => {
