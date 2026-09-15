@@ -92,8 +92,6 @@
   const SUPA_KEY = "sb_publishable_lccbyRTnve25INEuybQrGQ_WuWvQhFC";
   const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
 
-  // Only the currently authenticated client is loaded into memory.
-  // We do not expose a directory of every venue/client in the browser.
   const CLIENTS = {};
   let currentClient = null;
   const ADMIN_URL = 'https://admin.pulsea.co.za';
@@ -109,17 +107,12 @@
   async function loadAuthenticatedClient() {
     const { data: { user }, error: userError } = await sb.auth.getUser();
     if (userError || !user) return null;
-
-    const { data: profile, error: profileError } = await sb.from('profiles')
-      .select('id,email,role,venue_id').eq('id', user.id).maybeSingle();
+    const { data: profile, error: profileError } = await sb.from('profiles').select('id,email,role,venue_id').eq('id', user.id).maybeSingle();
     if (profileError) throw profileError;
     if (!profile?.venue_id) throw new Error('Your account is not linked to a venue yet.');
-
-    const { data: venue, error: venueError } = await sb.from('venues')
-      .select('id,name,slug').eq('id', profile.venue_id).maybeSingle();
+    const { data: venue, error: venueError } = await sb.from('venues').select('id,name,slug').eq('id', profile.venue_id).maybeSingle();
     if (venueError) throw venueError;
     if (!venue) throw new Error('Your venue could not be found.');
-
     const email = (profile.email || user.email || '').trim().toLowerCase();
     currentClient = { userId:user.id, email, role:profile.role, venueId:venue.id, venue:venue.name, slug:venue.slug, adminUrl:ADMIN_URL, clientUrl:CLIENT_URL };
     if (email) CLIENTS[email] = currentClient;
@@ -175,7 +168,16 @@
   async function signOutAndReturn(){ await sb.auth.signOut().catch(error=>console.error('Portal sign-out failed:',error)); currentClient=null; Object.keys(CLIENTS).forEach(key=>delete CLIENTS[key]); showLogin(); document.getElementById('emailInput').value=''; document.getElementById('passwordInput').value=''; }
   function openAdmin(){ if(currentClient) window.open(currentClient.adminUrl,'_blank','noopener'); }
   function openClient(){ if(currentClient) window.open(currentClient.clientUrl,'_blank','noopener'); }
-  function openBoth(){ if(currentClient){ window.open(currentClient.adminUrl,'_blank','noopener'); setTimeout(()=>window.open(currentClient.clientUrl,'_blank','noopener'),300); } }
+  function openBoth(){
+    if (!currentClient) return;
+    // Open both synchronously from the same user gesture so popup blockers
+    // don't treat the second tab as an unsolicited delayed popup.
+    const adminWindow = window.open(currentClient.adminUrl, '_blank', 'noopener');
+    const clientWindow = window.open(currentClient.clientUrl, '_blank', 'noopener');
+    if (!adminWindow || !clientWindow) {
+      console.warn('One or more portal tabs were blocked by the browser popup blocker.');
+    }
+  }
   function showUnknown(){ document.getElementById('lookupScreen').style.display='none'; document.getElementById('forgotScreen').style.display='none'; document.getElementById('resetPasswordScreen').style.display='none'; document.getElementById('portalScreen').classList.remove('active'); document.getElementById('unknownScreen').classList.add('active'); }
 
   function bindEnterHandlers(){
