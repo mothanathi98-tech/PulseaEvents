@@ -40,6 +40,49 @@ function loadSupabaseFallback() {
   });
 }
 
+function installSecureStaffSignup() {
+  if (window.__PULSEA_SECURE_STAFF_SIGNUP_INSTALLED) return;
+  window.__PULSEA_SECURE_STAFF_SIGNUP_INSTALLED = true;
+
+  document.addEventListener("click", async (event) => {
+    const target = event.target instanceof Element ? event.target.closest("#signupBtn") : null;
+    if (!target) return;
+
+    // Intercept the legacy client-side handler before it can call auth.signUp().
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const email = document.getElementById("signupEmail")?.value.trim();
+    const password = document.getElementById("signupPw")?.value || "";
+    const role = document.getElementById("signupRole")?.value || "";
+
+    if (!email || !password || !role) {
+      window.showToast?.("Fill all fields", "error");
+      return;
+    }
+
+    if (password.length < 8) {
+      window.showToast?.("Password must be at least 8 characters", "error");
+      return;
+    }
+
+    try {
+      const { data, error } = await window.sb.functions.invoke("create-staff-user", {
+        body: { email, password, role },
+      });
+
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "Could not create staff account");
+
+      window.showToast?.("✅ Staff account created", "success");
+      window.showScreen?.("loginScreen");
+    } catch (error) {
+      console.error("Secure staff signup failed:", error);
+      window.showToast?.(error?.message || "Could not create staff account", "error");
+    }
+  }, true);
+}
+
 async function bootstrapAdmin() {
   const timeout = new Promise((_, reject) =>
     setTimeout(() => reject(new Error("Admin bootstrap timeout")), STARTUP_TIMEOUT_MS)
@@ -54,6 +97,7 @@ async function bootstrapAdmin() {
 
     const utils = await import("./admin-utils.js");
     Object.assign(window, utils);
+    installSecureStaffSignup();
 
     window.__PULSEA_ADMIN_BOOTSTRAPPED = true;
     window.dispatchEvent(new CustomEvent("pulsea:admin-bootstrap-ready"));
