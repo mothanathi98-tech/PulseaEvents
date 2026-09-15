@@ -101,104 +101,87 @@ export function validateLoginFields(email, password) { if (!email || !password) 
 export function canAddDj(name, lineup) { if (!name.trim()) return { ok: false, error: "missing_name" }; if (lineup.length >= 50) return { ok: false, error: "max_reached" }; return { ok: true }; }
 
 // Venue tenancy compatibility layer
-function installVenueTenancyBridge() {
+//
+// IMPORTANT: this bridge MUST NOT call any Supabase auth method, and MUST NOT
+// wrap sb.auth.*. In supabase-js v2 every PostgREST request resolves its bearer
+// token via SupabaseClient._getSessionToken() -> this.auth.getSession(). Wrapping
+// getSession() with anything that issues a query creates unbounded mutual
+// recursion (getSession -> query -> getSession -> ...) that never settles and
+// deadlocks the GoTrue Web Lock. That was the cause of the frozen login screen.
+//
+// The venue id is supplied by the application (loadUserProfile) via
+// setTenantVenueId(). This module never looks it up itself.
+
+/** @param {string|null} id */
+export function setTenantVenueId(id) {
+  globalThis.__PULSEA_VENUE_ID = id || null;
+}
+
+/** @returns {string|null} */
+export function getTenantVenueId() {
+  return globalThis.__PULSEA_VENUE_ID || null;
+}
+
+export function installVenueTenancyBridge(client) {
   try {
-    if (typeof sb === "undefined" || !sb || sb.__pulseaVenueBridgeInstalled) return;
+    const target = client || (typeof sb !== "undefined" ? sb : globalThis.sb);
+    if (!target || target.__pulseaVenueBridgeInstalled) return false;
 
-    const originalFrom = sb.from.bind(sb);
-    const originalGetSession = sb.auth.getSession.bind(sb.auth);
-    const originalSignIn = sb.auth.signInWithPassword.bind(sb.auth);
-    const originalSignOut = sb.auth.signOut.bind(sb.auth);
-    let venueId = null;
-    const resolveVenue = async (userId) => {
-      if (!userId) { venueId = null; globalThis.__PULSEA_VENUE_ID = null; return null; }
-      const { data, error } = await originalFrom("profiles").select("venue_id").eq("id", userId).maybeSingle();
-      if (error) throw error;
-      venueId = data?.venue_id || null;
-      globalThis.__PULSEA_VENUE_ID = venueId;
-      return venueId;
-    };
-
-    sb.auth.getSession = async (...args) => {
-      const result = await originalGetSession(...args);
-      await resolveVenue(result?.data?.session?.user?.id || null).catch(() => {});
-      return result;
-    };
-    sb.auth.signInWithPassword = async (...args) => {
-      const result = await originalSignIn(...args);
-      if (result?.data?.user?.id) await resolveVenue(result.data.user.id).catch(() => {});
-      return result;
-    };
-    sb.auth.signOut = async (...args) => {
-      const result = await originalSignOut(...args);
-      venueId = null;
-      globalThis.__PULSEA_VENUE_ID = null;
-      return result;
-    };
-
+    const originalFrom = target.from.bind(target);
     const tenantTables = new Set(["event_settings", "public_event", "guests"]);
-    const withTenantFilter = (builder) => venueId ? builder.eq("venue_id", venueId) : builder;
+    const withTenantFilter = (builder) => {
+      const venueId = getTenantVenueId();
+      return venueId ? builder.eq("venue_id", venueId) : builder;
+    };
+
     const wrapBuilder = (builder, table) => {
       if (!builder || (typeof builder !== "object" && typeof builder !== "function")) return builder;
       return new Proxy(builder, {
-        get(target, prop) {
-          const value = Reflect.get(target, prop, target);
+        get(t, prop) {
+          const value = Reflect.get(t, prop, t);
           if (typeof value !== "function") return value;
-          if (prop === "then" || prop === "catch" || prop === "finally") return value.bind(target);
-          if (prop === "select") {
+          if (prop === "then" || prop === "catch" || prop === "finally") return value.bind(t);
+          if (prop === "select" || prop === "update" || prop === "delete") {
             return (...args) => {
-              const next = value.apply(target, args);
+              const next = value.apply(t, args);
               return wrapBuilder(tenantTables.has(table) ? withTenantFilter(next) : next, table);
-            };
-          }
-          if (prop === "update" || prop === "delete") {
-            return (...args) => {
-              const next = value.apply(target, args);
-              return wrapBuilder(tenantTables.has(table) ? withTenantFilter(next) : next, table);
-            };
-          }
-          if (prop === "eq") {
-            return (...args) => {
-              const next = value.apply(target, args);
-              return wrapBuilder(next, table);
             };
           }
           if (prop === "upsert") {
             return (values, options = {}) => {
+              const venueId = getTenantVenueId();
               if (tenantTables.has(table) && venueId) {
-                const rows = Array.isArray(values) ? values : [values];
-                const rewritten = rows.map((row) => {
+                const rows = (Array.isArray(values) ? values : [values]).map((row) => {
                   const copy = { ...row, venue_id: venueId };
                   if (table === "event_settings" || table === "public_event") delete copy.id;
                   return copy;
                 });
                 const nextOptions = { ...options, onConflict: options.onConflict || "venue_id" };
-                const next = value.call(target, Array.isArray(values) ? rewritten : rewritten[0], nextOptions);
-                return wrapBuilder(next, table);
+                return wrapBuilder(value.call(t, Array.isArray(values) ? rows : rows[0], nextOptions), table);
               }
-              return wrapBuilder(value.call(target, values, options), table);
+              return wrapBuilder(value.call(t, values, options), table);
             };
           }
           if (prop === "insert") {
             return (values, ...rest) => {
+              const venueId = getTenantVenueId();
               if (tenantTables.has(table) && venueId) {
-                const rows = Array.isArray(values) ? values : [values];
-                const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }));
-                return wrapBuilder(value.call(target, Array.isArray(values) ? rewritten : rewritten[0], ...rest), table);
+                const rows = (Array.isArray(values) ? values : [values]).map((row) => ({ ...row, venue_id: venueId }));
+                return wrapBuilder(value.call(t, Array.isArray(values) ? rows : rows[0], ...rest), table);
               }
-              return wrapBuilder(value.call(target, values, ...rest), table);
+              return wrapBuilder(value.call(t, values, ...rest), table);
             };
           }
-          return (...args) => wrapBuilder(value.apply(target, args), table);
+          return (...args) => wrapBuilder(value.apply(t, args), table);
         }
       });
     };
 
-        sb.from = (table) => wrapBuilder(originalFrom(table), table);
-    sb.__pulseaVenueBridgeInstalled = true;
+    target.from = (table) => wrapBuilder(originalFrom(table), table);
+    target.__pulseaVenueBridgeInstalled = true;
+    return true;
   } catch (error) {
     console.error("PULSEA venue bridge failed to install:", error);
+    return false;
   }
 }
-
-installVenueTenancyBridge();

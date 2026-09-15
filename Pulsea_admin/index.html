@@ -1630,6 +1630,7 @@ async function updatePassword() {
 async function logout() {
   if (!confirm("Logout?")) return;
   await sb.auth.signOut();
+  globalThis.__PULSEA_VENUE_ID = null;
   sessionStorage.clear();
   if (guestsChannel)    { sb.removeChannel(guestsChannel);    guestsChannel    = null; }
   if (analyticsChannel) { sb.removeChannel(analyticsChannel); analyticsChannel = null; }
