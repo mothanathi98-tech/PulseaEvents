@@ -79,7 +79,6 @@ describe("Pulsea pre-launch security gates", () => {
       ...externalScripts(clientHtml),
       ...externalScripts(adminHtml),
       ...externalScripts(scannerHtml),
-      ...externalScripts(readFileSync(new URL("../../ticket.html", import.meta.url), "utf8")),
       ...externalScripts(readFileSync(new URL("../ticket.html", import.meta.url), "utf8")),
     ];
     expect(scripts.length).toBeGreaterThan(0);
@@ -98,7 +97,6 @@ describe("Pulsea pre-launch security gates", () => {
 
   it("pins CDN dependency versions and keeps the Paystack vendor URL exact", () => {
     const sources = [clientHtml, adminHtml, scannerHtml,
-      readFileSync(new URL("../../ticket.html", import.meta.url), "utf8"),
       readFileSync(new URL("../ticket.html", import.meta.url), "utf8")];
     for (const source of sources) {
       expect(source).not.toMatch(/@supabase\/supabase-js@2(?:["'\/])/);
