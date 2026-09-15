@@ -70,8 +70,6 @@
       <div class="portal-options">
         <button class="portal-btn admin-btn" onclick="openAdmin()"><div class="portal-btn-left"><div class="portal-btn-icon">⚙️</div><div class="portal-btn-text"><strong>Admin Dashboard</strong><span>Manage events, guests & settings</span></div></div><span class="portal-btn-arrow">→</span></button>
         <button class="portal-btn client-btn" onclick="openClient()"><div class="portal-btn-left"><div class="portal-btn-icon">🎟️</div><div class="portal-btn-text"><strong>Client Page</strong><span>View your public event & ticket sales</span></div></div><span class="portal-btn-arrow">→</span></button>
-        <div class="divider-line"></div>
-        <button class="portal-btn both-btn" onclick="openBoth()"><div class="portal-btn-left"><div class="portal-btn-icon">⚡</div><div class="portal-btn-text"><strong>Open Both</strong><span>Opens Admin + Client in two tabs</span></div></div><span class="portal-btn-arrow">→→</span></button>
       </div>
       <button class="back-link" onclick="signOutAndReturn()">← Sign out</button>
     </div>
@@ -168,16 +166,6 @@
   async function signOutAndReturn(){ await sb.auth.signOut().catch(error=>console.error('Portal sign-out failed:',error)); currentClient=null; Object.keys(CLIENTS).forEach(key=>delete CLIENTS[key]); showLogin(); document.getElementById('emailInput').value=''; document.getElementById('passwordInput').value=''; }
   function openAdmin(){ if(currentClient) window.open(currentClient.adminUrl,'_blank','noopener'); }
   function openClient(){ if(currentClient) window.open(currentClient.clientUrl,'_blank','noopener'); }
-  function openBoth(){
-    if (!currentClient) return;
-    // Open both synchronously from the same user gesture so popup blockers
-    // don't treat the second tab as an unsolicited delayed popup.
-    const adminWindow = window.open(currentClient.adminUrl, '_blank', 'noopener');
-    const clientWindow = window.open(currentClient.clientUrl, '_blank', 'noopener');
-    if (!adminWindow || !clientWindow) {
-      console.warn('One or more portal tabs were blocked by the browser popup blocker.');
-    }
-  }
   function showUnknown(){ document.getElementById('lookupScreen').style.display='none'; document.getElementById('forgotScreen').style.display='none'; document.getElementById('resetPasswordScreen').style.display='none'; document.getElementById('portalScreen').classList.remove('active'); document.getElementById('unknownScreen').classList.add('active'); }
 
   function bindEnterHandlers(){
