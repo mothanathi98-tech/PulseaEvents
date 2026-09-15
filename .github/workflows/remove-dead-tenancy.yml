@@ -1,0 +1,43 @@
+name: Remove dead tenancy bridge
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  remove:
+    if: contains(github.event.head_commit.message, '[remove-dead-tenancy]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Remove unused tenancy bridge
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('Pulsea_admin/lib/admin-utils.js')
+          text = p.read_text(encoding='utf-8')
+          pattern = re.compile(r'\n// Venue tenancy compatibility layer.*\nexport function installVenueTenancyBridge\(client\) \{.*\n\}\s*$', re.S)
+          new, count = pattern.subn('', text)
+          if count != 1:
+              raise SystemExit(f'Expected one dead tenancy bridge block, removed {count}')
+          p.write_text(new.rstrip() + '\n', encoding='utf-8')
+          PY
+
+      - name: Verify bridge is gone
+        run: |
+          ! grep -q "installVenueTenancyBridge" Pulsea_admin/lib/admin-utils.js
+          ! grep -q "__PULSEA_VENUE_ID" Pulsea_admin/lib/admin-utils.js
+
+      - name: Commit and remove one-time workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Pulsea_admin/lib/admin-utils.js
+          git rm .github/workflows/remove-dead-tenancy.yml
+          git commit -m "fix: remove dead admin tenancy bridge"
+          git push
