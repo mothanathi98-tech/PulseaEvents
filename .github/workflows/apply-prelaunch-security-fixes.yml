@@ -32,7 +32,6 @@ jobs:
               'Pulsea_client/index.html',
               'Pulsea_admin/index.html',
               'Pulsea_admin/scanner.html',
-              'ticket.html',
               'Pulsea_client/ticket.html',
           ]
           for rel in files:
@@ -61,7 +60,7 @@ jobs:
           sri = "sha384-${SUPABASE_SRI}"
           target = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js"></script>'
           replacement = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="' + sri + '" crossorigin="anonymous"></script>'
-          for path in ['Pulsea_client/index.html', 'Pulsea_admin/index.html', 'Pulsea_admin/scanner.html', 'ticket.html', 'Pulsea_client/ticket.html']:
+          for path in ['Pulsea_client/index.html', 'Pulsea_admin/index.html', 'Pulsea_admin/scanner.html', 'Pulsea_client/ticket.html']:
             p = Path(path)
             text = p.read_text(encoding='utf-8')
             text = text.replace(target, replacement)
@@ -72,7 +71,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Pulsea_client/index.html Pulsea_client/tests/prelaunch-security.test.ts Pulsea_admin/index.html Pulsea_admin/scanner.html ticket.html Pulsea_client/ticket.html
+          git add Pulsea_client/index.html Pulsea_client/tests/prelaunch-security.test.ts Pulsea_admin/index.html Pulsea_admin/scanner.html Pulsea_client/ticket.html
           git diff --cached --quiet && exit 0
           git commit -m "ci: apply prelaunch payment and CDN hardening"
           git push
