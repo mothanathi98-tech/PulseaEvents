@@ -17,7 +17,7 @@ jobs:
         env:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          if [[ "$COMMIT_MESSAGE" == *"ci: apply prelaunch payment and CDN hardening"* ]]; then
+          if [[ "$COMMIT_MESSAGE" == *"ci: apply prelaunch payment and CDN hardening"* || "$COMMIT_MESSAGE" == *"ci: align public payment messaging with current Paystack architecture"* ]]; then
             echo "Hardening commit already applied."
             exit 0
           fi
@@ -27,7 +27,7 @@ jobs:
           repo = Path('.')
 
           supabase_target = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js'
-          supabase_pattern = re.compile(r'<script src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@[^\"]+(?:/dist/umd/supabase(?:\.min)?\.js)?"></script>')
+          supabase_pattern = re.compile(r'<script src="https://cdn\\.jsdelivr\\.net/npm/@supabase/supabase-js@[^\\"]+(?:/dist/umd/supabase(?:\\.min)?\\.js)?"></script>')
           files = [
               'Pulsea_client/index.html',
               'Pulsea_admin/index.html',
@@ -61,11 +61,29 @@ jobs:
             p.write_text(text, encoding='utf-8')
           PY
 
+          python3 <<'PY'
+          from pathlib import Path
+          p = Path('Main/index.html')
+          text = p.read_text(encoding='utf-8')
+          replacements = {
+              'All ticket payments go directly into your own Paystack account. PULSEA never touches your money.': 'Guests pay securely through Paystack. PULSEA handles the ticketing, guest management, and check-in workflow.',
+              'Ticket revenue goes directly to your Paystack account.': 'Paystack handles secure payment processing for ticket purchases.',
+          }
+          changed = False
+          for old, new in replacements.items():
+              if old in text:
+                  text = text.replace(old, new)
+                  changed = True
+          if not changed:
+              raise SystemExit('Expected Paystack marketing copy was not found; refusing to commit unrelated changes.')
+          p.write_text(text, encoding='utf-8')
+          PY
+
       - name: Commit hardening changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Pulsea_client/index.html Pulsea_client/tests/prelaunch-security.test.ts Pulsea_admin/index.html Pulsea_client/ticket.html
+          git add Pulsea_client/index.html Pulsea_client/tests/prelaunch-security.test.ts Pulsea_admin/index.html Pulsea_client/ticket.html Main/index.html
           git diff --cached --quiet && exit 0
-          git commit -m "ci: apply prelaunch payment and CDN hardening"
+          git commit -m "ci: align public payment messaging with current Paystack architecture"
           git push
