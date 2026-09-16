@@ -521,28 +521,24 @@ window.setDelivery = setDelivery;
 // ── GLOBAL STATE ─────────────────────────────────────────────────────────────
 var S = {};       // settings cache (populated from public_event)
 var LINEUP = [];  // DJ lineup array
-var TENANT = null; // resolved public venue/event context
 
 // ── LOAD EVERYTHING FROM public_event ────────────────────────────────────────
 async function loadSplashData() {
   var res, data;
   try {
-    // Resolve the public venue from ?venue=slug, a venue subdomain, or /venue-slug.
-    // This keeps one Client build reusable for every Pulsea venue/event.
-    try {
-      TENANT = await window.resolvePublicTenant(sb, window.location);
-      console.log('PULSEA tenant resolved:', TENANT);
-    } catch (tenantErr) {
-      console.warn('PULSEA: tenant resolution failed —', tenantErr.message);
-      TENANT = null;
-    }
+    // FIX: was hardcoded .eq('id', 1) — always loaded the same venue's
+    // event regardless of which venue's link/subdomain the visitor used.
+    // Wait for tenant-router (wired in via client-bootstrap.js) to resolve
+    // the real venue from the URL; only fall back to id=1 (legacy SPLASH
+    // demo row) when no venue could be resolved at all.
+    var tenant = window.__PULSEA_TENANT_READY ? await window.__PULSEA_TENANT_READY : null;
+    window.__PULSEA_VENUE_ID = tenant ? tenant.venueId : null;
 
-    var eventQuery = sb.from('public_event').select('*');
-    eventQuery = TENANT && TENANT.eventId
-      ? eventQuery.eq('id', TENANT.eventId)
-      : eventQuery.eq('id', 1);
-
-    res  = await eventQuery.maybeSingle();
+    var query = sb.from('public_event').select('*');
+    query = window.__PULSEA_VENUE_ID
+      ? query.eq('venue_id', window.__PULSEA_VENUE_ID)
+      : query.eq('id', 1);
+    res  = await query.maybeSingle();
     data = res.data;
   } catch (err) {
     console.warn('PULSEA: public_event fetch failed —', err.message);
@@ -733,8 +729,7 @@ async function submitRSVP() {
       buyer_phone: phone,
       ticket_type: ticketType,
       plus_ones: parseInt(extras) || 0,
-      venue_id: (TENANT && TENANT.venueId) || 'a0000000-0000-0000-0000-000000000001',
-      venue_slug: (TENANT && TENANT.venueSlug) || undefined
+      venue_id: window.__PULSEA_VENUE_ID || 'a0000000-0000-0000-0000-000000000001'
     });
 
     var intentRes = await fetch(PAYMENT_INTENT_URL, {
@@ -750,8 +745,7 @@ async function submitRSVP() {
         buyer_phone: phone,
         ticket_type: ticketType,
         plus_ones: parseInt(extras) || 0,
-        venue_id: (TENANT && TENANT.venueId) || 'a0000000-0000-0000-0000-000000000001',
-      venue_slug: (TENANT && TENANT.venueSlug) || undefined
+        venue_id: window.__PULSEA_VENUE_ID || 'a0000000-0000-0000-0000-000000000001'
       })
     });
 

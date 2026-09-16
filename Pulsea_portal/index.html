@@ -112,7 +112,12 @@
     if (venueError) throw venueError;
     if (!venue) throw new Error('Your venue could not be found.');
     const email = (profile.email || user.email || '').trim().toLowerCase();
-    currentClient = { userId:user.id, email, role:profile.role, venueId:venue.id, venue:venue.name, slug:venue.slug, adminUrl:ADMIN_URL, clientUrl:CLIENT_URL };
+    // FIX: clientUrl was the bare CLIENT_URL with no venue identifier, so
+    // "Client Page" always opened whatever venue the client app happened to
+    // default to. Pass the venue's slug so the client app's tenant router
+    // can resolve the correct venue.
+    var clientUrl = venue.slug ? (CLIENT_URL + '/?venue=' + encodeURIComponent(venue.slug)) : CLIENT_URL;
+    currentClient = { userId:user.id, email, role:profile.role, venueId:venue.id, venue:venue.name, slug:venue.slug, adminUrl:ADMIN_URL, clientUrl:clientUrl };
     if (email) CLIENTS[email] = currentClient;
     return currentClient;
   }

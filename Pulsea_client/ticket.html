@@ -225,22 +225,12 @@ async function loadTicket() {
   }
 
   var g = gRow;
-
-  // Resolve the same venue/event used by the public Client.
-  var evQuery = sb.from('public_event').select('*');
-  try {
-    if (window.resolvePublicTenant) {
-      var tenant = await window.resolvePublicTenant(sb, window.location);
-      evQuery = evQuery.eq('id', tenant.eventId);
-    } else {
-      evQuery = evQuery.eq('id', 1);
-    }
-  } catch (tenantErr) {
-    console.warn('PULSEA ticket tenant resolution failed —', tenantErr.message);
-    evQuery = evQuery.eq('id', 1);
-  }
-
-  var eRes = await evQuery.maybeSingle();
+  // FIX: was hardcoded .eq('id', 1) — every ticket page showed the same
+  // venue's event info regardless of which venue the ticket was actually
+  // bought for. The guest row already carries its own venue_id, so use it.
+  var eRes = g.venue_id
+    ? await sb.from('public_event').select('*').eq('venue_id', g.venue_id).maybeSingle()
+    : await sb.from('public_event').select('*').eq('id', 1).maybeSingle();
   var ev = eRes.data || {};
   var view = buildTicketViewModel(g, ev);
 
