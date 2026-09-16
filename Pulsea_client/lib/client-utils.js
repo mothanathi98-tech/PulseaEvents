@@ -184,7 +184,12 @@ export function generateTicketCode(bytes) {
  * @param {string} code
  */
 export function buildTicketUrl(baseUrl, code) {
-  return baseUrl + "?code=" + encodeURIComponent(code);
+  const venue = typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search).get("venue")
+    : null;
+  const params = new URLSearchParams({ code: code });
+  if (venue) params.set("venue", venue);
+  return baseUrl + "?" + params.toString();
 }
 
 /**
