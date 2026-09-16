@@ -26,11 +26,16 @@ export function parseTicketSelection(ticketValue) {
 /**
  * @param {EventSettings} settings
  */
+function cleanPrice(value, fallback) {
+  const raw = String(value ?? "").trim().replace(/^R\s*/i, "");
+  return raw ? "R" + raw : fallback;
+}
+
 export function formatDisplayPrices(settings = {}) {
   return {
-    early: settings.price_early ? "R" + settings.price_early : "R80",
-    general: settings.price_general ? "R" + settings.price_general : "R120",
-    vip: settings.price_vip ? "R" + settings.price_vip : "R200",
+    early: cleanPrice(settings.price_early, "R80"),
+    general: cleanPrice(settings.price_general, "R120"),
+    vip: cleanPrice(settings.price_vip, "R200"),
   };
 }
 
