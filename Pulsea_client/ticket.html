@@ -225,7 +225,22 @@ async function loadTicket() {
   }
 
   var g = gRow;
-  var eRes = await sb.from('public_event').select('*').eq('id', 1).maybeSingle();
+
+  // Resolve the same venue/event used by the public Client.
+  var evQuery = sb.from('public_event').select('*');
+  try {
+    if (window.resolvePublicTenant) {
+      var tenant = await window.resolvePublicTenant(sb, window.location);
+      evQuery = evQuery.eq('id', tenant.eventId);
+    } else {
+      evQuery = evQuery.eq('id', 1);
+    }
+  } catch (tenantErr) {
+    console.warn('PULSEA ticket tenant resolution failed —', tenantErr.message);
+    evQuery = evQuery.eq('id', 1);
+  }
+
+  var eRes = await evQuery.maybeSingle();
   var ev = eRes.data || {};
   var view = buildTicketViewModel(g, ev);
 
