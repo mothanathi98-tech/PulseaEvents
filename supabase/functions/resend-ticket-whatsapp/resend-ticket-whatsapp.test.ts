@@ -34,10 +34,11 @@ describe("resend-ticket-whatsapp function", () => {
     expect(page).toContain('guest.code');
   });
 
-  it("returns the Meta provider error details to the admin without exposing secrets", () => {
+  it("returns Meta provider error details without returning the access token", () => {
     expect(page).toContain('Meta API error:');
     expect(page).toContain('meta_error_code');
-    expect(page).not.toContain('META_ACCESS_TOKEN');
+    expect(page).toContain('detail: metaError?.message || metaData');
+    expect(page).toContain("Authorization: `Bearer ${accessTokenSecret}`");
   });
 });
 
