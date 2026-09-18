@@ -184,6 +184,7 @@ export async function handleResendTicketWhatsApp(req: Request): Promise<Response
     success: true,
     message_id: metaData?.messages?.[0]?.id || null,
     ticket_url: ticketUrl,
+    guest_name: guest.name,
   });
 }
 
