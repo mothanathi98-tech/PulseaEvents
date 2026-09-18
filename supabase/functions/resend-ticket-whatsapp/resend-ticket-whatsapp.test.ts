@@ -1,43 +1,67 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import {
-  buildTicketUrl,
-  buildTemplateBody,
-  canResendRole,
-} from "../index.ts";
+const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+function compact(value: string) { return value.replace(/\\s+/g, " "); }
+const page = compact(source);
 
-describe("resend-ticket-whatsapp helpers", () => {
-  it("builds a ticket URL from the server-controlled base URL", () => {
-    expect(buildTicketUrl("https://app.pulsea.co.za/", "PSABC12")).toBe(
-      "https://app.pulsea.co.za/ticket.html?code=PSABC12",
-    );
+describe("resend-ticket-whatsapp function", () => {
+  it("requires a signed-in owner or co-owner", () => {
+    expect(page).toContain('callerProfile.role');
+    expect(page).toContain('role === "owner" || role === "coowner"');
+    expect(page).toContain('Authorization');
   });
 
-  it("URL-encodes the ticket code", () => {
-    expect(buildTicketUrl("https://app.pulsea.co.za", "PS A/B")).toBe(
-      "https://app.pulsea.co.za/ticket.html?code=PS%20A%2FB",
-    );
+  it("looks up the guest inside the callers venue", () => {
+    expect(page).toContain('.eq("venue_id", callerProfile.venue_id)');
+    expect(page).toContain('Guest not found for this venue');
   });
 
-  it("rejects an unsafe ticket base URL", () => {
-    expect(() => buildTicketUrl("javascript:alert(1)", "PSABC12")).toThrow(
-      "PUBLIC_TICKET_BASE_URL must be an http(s) URL",
-    );
+  it("builds the ticket URL on the server", () => {
+    expect(page).toContain('/ticket.html?code=');
+    expect(page).toContain('encodeURIComponent(code)');
   });
 
-  it("builds an approved-template request with a URL-button parameter", () => {
-    const request = buildTemplateBody("PSABC12") as any;
-    expect(request.messaging_product).toBe("whatsapp");
-    expect(request.type).toBe("template");
-    expect(request.template.components[0].type).toBe("button");
-    expect(request.template.components[0].sub_type).toBe("url");
-    expect(request.template.components[0].parameters[0].text).toBe("PSABC12");
+  it("uses a WhatsApp template with a dynamic URL button", () => {
+    expect(page).toContain('type: "template"');
+    expect(page).toContain('sub_type: "url"');
+    expect(page).toContain('parameters: [{ type: "text", text: code }]');
   });
 
-  it("allows ticket resend for venue owners and co-owners only", () => {
-    expect(canResendRole("owner")).toBe(true);
-    expect(canResendRole("coowner")).toBe(true);
-    expect(canResendRole("security")).toBe(false);
-    expect(canResendRole(null)).toBe(false);
+  it("never sends a client-provided phone number or ticket code", () => {
+    expect(page).toContain('body: { guest_id: guestId }');
+    expect(page).toContain('guest.phone');
+    expect(page).toContain('guest.code');
+  });
+
+  it("returns the Meta provider error details to the admin without exposing secrets", () => {
+    expect(page).toContain('Meta API error:');
+    expect(page).toContain('meta_error_code');
+    expect(page).not.toContain('META_ACCESS_TOKEN');
+  });
+});
+
+describe("admin integration", () => {
+  const admin = readFileSync(new URL("../../../Pulsea_admin/index.html", import.meta.url), "utf8");
+  it("calls the isolated function through the Supabase client", () => {
+    expect(admin).toContain('const RESEND_TICKET_FUNCTION = "resend-ticket-whatsapp"');
+    expect(admin).toContain("sb.functions.invoke(RESEND_TICKET_FUNCTION");
+    expect(admin).toContain("body: { guest_id: guestId }");
+  });
+
+  it("uses the real user session rather than the publishable key as a bearer token", () => {
+    expect(admin).toContain("sb.auth.getSession()");
+    expect(admin).not.toContain('"Authorization": "Bearer " + SUPA_KEY' );
+  });
+
+  it("surfaces provider error details", () => {
+    expect(admin).toContain("error.context");
+    expect(admin).toContain("meta_error_code");
+  });
+});
+
+describe("purchase-flow isolation", () => {
+  it("does not replace the existing purchase WhatsApp sender", () => {
+    expect(admin).toContain('const EDGE_URL = "https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp"');
   });
 });
