@@ -408,32 +408,45 @@ async function checkWhatsAppAvailable() {
   }
 }
 
+const RESEND_TICKET_FUNCTION = "resend-ticket-whatsapp";
+
 async function sendTicketWhatsApp(guestId) {
-  let gQuery = sb.from("guests").select("*").eq("id", guestId);
-  if (state.venue_id) gQuery = gQuery.eq("venue_id", state.venue_id);
-  const { data: g } = await gQuery.maybeSingle();
-  if (!g) { showToast("Guest not found", "error"); return; }
-  const ev = await getVenueEventSettings();
   const btn = document.getElementById("wa-btn-" + guestId);
   if (btn) { btn.textContent = "⏳"; btn.disabled = true; }
+
   try {
-    const res = await fetch(EDGE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + SUPA_KEY },
-      body: JSON.stringify({
-        phone: g.phone, name: g.name, code: g.code,
-        ticket_type: g.ticket_type,
-        event_name: ev?.ev_name || "SPLASH",
-        price: g.price || "",
-        plus_ones: g.plus_ones || 0,
-      }),
+    const { data: sessionData } = await sb.auth.getSession();
+    if (!sessionData?.session?.access_token) {
+      throw new Error("Your admin session has expired. Please log in again.");
+    }
+
+    const { data, error } = await sb.functions.invoke(RESEND_TICKET_FUNCTION, {
+      body: { guest_id: guestId },
     });
-    const result = await res.json();
-    if (!res.ok) throw new Error(result.error || "Unknown error");
-    showToast("✅ Ticket sent to " + g.name, "success");
+
+    if (error) {
+      let detail = error.message || "Ticket resend failed";
+      const ctx = error.context;
+      if (ctx && typeof ctx.clone === "function") {
+        try {
+          const providerError = await ctx.clone().json();
+          detail = providerError?.detail || providerError?.error || detail;
+          if (providerError?.meta_error_code) {
+            detail += " (Meta " + providerError.meta_error_code + ")";
+          }
+        } catch (_) {}
+      }
+      throw new Error(detail);
+    }
+
+    if (!data?.success) {
+      throw new Error(data?.error || "Ticket resend failed");
+    }
+
+    showToast("✅ Ticket resent successfully", "success");
     if (btn) { btn.textContent = "✅"; btn.disabled = false; }
   } catch (err) {
-    showToast("WhatsApp failed: " + err.message, "error");
+    showToast("WhatsApp resend failed: " + (err?.message || "Unknown error"), "error");
     if (btn) { btn.textContent = "📲"; btn.disabled = false; }
   }
 }
