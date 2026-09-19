@@ -4,6 +4,85 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PULSEA — Event Management Software</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://pulsea.co.za/#organization",
+        "name": "Pulsea",
+        "url": "https://pulsea.co.za/",
+        "description": "Pulsea is a South African event ticketing and venue management platform for venues and event organisers.",
+        "brand": {
+          "@type": "Brand",
+          "name": "Pulsea"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://pulsea.co.za/#website",
+        "url": "https://pulsea.co.za/",
+        "name": "Pulsea",
+        "publisher": {
+          "@id": "https://pulsea.co.za/#organization"
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://pulsea.co.za/#software",
+        "name": "Pulsea",
+        "url": "https://pulsea.co.za/",
+        "applicationCategory": "BusinessApplication",
+        "applicationSubCategory": "Event Ticketing Software",
+        "operatingSystem": "Web",
+        "countriesSupported": "ZA",
+        "description": "Pulsea is an event ticketing and venue management platform that provides digital QR ticketing, WhatsApp ticket delivery, door scanning, guest management and event administration for South African venues and event hosts.",
+        "featureList": [
+          "Digital QR ticketing",
+          "WhatsApp ticket delivery",
+          "Real-time door scanning",
+          "Guest management",
+          "Event management",
+          "Admin dashboard",
+          "Paystack payment integration",
+          "Manual guest search"
+        ],
+        "publisher": {
+          "@id": "https://pulsea.co.za/#organization"
+        }
+      },
+      {
+        "@type": "Service",
+        "@id": "https://pulsea.co.za/#event-ticketing",
+        "name": "Pulsea Event Ticketing",
+        "serviceType": "Event Ticketing",
+        "provider": {
+          "@id": "https://pulsea.co.za/#organization"
+        },
+        "areaServed": {
+          "@type": "Country",
+          "name": "South Africa"
+        },
+        "description": "Event ticketing software for South African venues and event organisers, including digital QR tickets, online payments and ticket check-in."
+      },
+      {
+        "@type": "Service",
+        "@id": "https://pulsea.co.za/#venue-management",
+        "name": "Pulsea Venue Management",
+        "serviceType": "Venue Management Software",
+        "provider": {
+          "@id": "https://pulsea.co.za/#organization"
+        },
+        "areaServed": {
+          "@type": "Country",
+          "name": "South Africa"
+        },
+        "description": "Venue and event management software for managing events, guests, ticketing and door operations."
+      }
+    ]
+  }
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
   <style>
     *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
