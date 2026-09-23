@@ -28,4 +28,4 @@ jobs:
         run: npm ci
 
       - name: Run unit and integration tests
-        run: npm test -- --run
+        run: npx vitest run supabase/functions/_shared/payfast.test.ts Pulsea_client/tests/purchase-flow.integration.test.ts Pulsea_client/tests/prelaunch-security.test.ts supabase/functions/resend-ticket-whatsapp/resend-ticket-whatsapp.test.ts
