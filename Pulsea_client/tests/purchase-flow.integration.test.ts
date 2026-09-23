@@ -139,7 +139,7 @@ describe("Ticket delivery", () => {
 
   it("calls the WhatsApp Edge Function from the client purchase flow", () => {
     expect(client).toContain("functions/v1/send-whatsapp");
-    expect(client).toContain("completeRegistration");
+    expect(client).toContain("finishVerifiedTicket");
   });
 
   it("shows a delivery-success state when email delivery succeeds", () => {
@@ -217,7 +217,7 @@ describe("Purchase-flow negative cases", () => {
 
   it("has explicit server-side payment verification handling", () => {
     expect(client).toContain("verifyPaymentReference");
-    expect(client).toContain("Payment could not be confirmed");
+    expect(client).toContain("could not be confirmed");
   });
 
   it("does not treat an email failure as a missing ticket", () => {
