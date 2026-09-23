@@ -35,6 +35,19 @@ describe("PayFast commission architecture", () => {
     expect(migration).not.toContain("on public.venue_payment_settings\n  for delete");
   });
 
+  it("removes legacy bank-account fields from Admin Settings", () => {
+    const settingsStart = admin.indexOf("// ─────────────────────────────\n// SETTINGS TAB");
+    const settingsEnd = admin.indexOf("async function saveSettings()", settingsStart);
+    const settingsSection = admin.slice(settingsStart, settingsEnd);
+    expect(settingsSection).not.toContain('id="sBank"');
+    expect(settingsSection).not.toContain('id="sAccountNumber"');
+    expect(settingsSection).not.toContain('id="sAccountName"');
+    expect(settingsSection).not.toContain("Payout Details");
+    expect(admin).not.toContain("payout_bank: payoutBank");
+    expect(admin).not.toContain("payout_account_number: payoutAcc");
+    expect(admin).not.toContain("payout_account_name: payoutName");
+  });
+
   it("uses one server-side analytics aggregate instead of downloading every guest row", () => {
     const renderStart = admin.indexOf("async function renderAnalytics()");
     const renderEnd = admin.indexOf("// ─────────────────────────────\n// SETTINGS TAB", renderStart);
