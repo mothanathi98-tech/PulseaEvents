@@ -12,16 +12,15 @@ PAYFAST_SANDBOX=true
 PULSEA_CLIENT_URL=https://app.pulsea.co.za
 ```
 
-Optional Split Payments settings:
+## Venue-specific Split Payments settings
 
-```
-PAYFAST_SPLIT_MERCHANT_ID=
-PAYFAST_SPLIT_PERCENTAGE=
-PAYFAST_SPLIT_MINIMUM_CENTS=
-PAYFAST_SPLIT_MAXIMUM_CENTS=
-```
+PULSEA uses the platform-primary Option B model. The venue is the secondary PayFast account that receives its share from Split Payments.
 
-PULSEA currently reads the percentage from `PAYFAST_SPLIT_PERCENTAGE`. The minimum/maximum variables are reserved for a later configuration pass; they are not currently consumed by the checkout function.
+The venue commission is **not** configured through an environment variable and is **not editable by venue users**. During onboarding, a trusted PULSEA/Supabase admin records the venue's agreed commission percentage and PayFast secondary Merchant ID in `public.venue_payment_settings`.
+
+Use `docs/PAYFAST_VENUE_ONBOARDING.sql` for the onboarding step.
+
+Do not put venue Merchant Keys or passphrases in the frontend or GitHub source. Any private PayFast credential must remain in trusted server-side secrets.
 
 ## PayFast ITN
 
