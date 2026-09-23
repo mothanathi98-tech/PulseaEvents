@@ -36,11 +36,14 @@ describe("PayFast commission architecture", () => {
   });
 
   it("uses one server-side analytics aggregate instead of downloading every guest row", () => {
-    expect(admin).toContain('sb.rpc("get_venue_analytics_summary"');
-    expect(admin).toContain("buildAnalyticsFinancials");
-    expect(admin).toContain("scheduleAnalyticsRefresh");
-    expect(admin).not.toContain('sb.from("guests").select("*")');
-    expect(admin).toContain("Pulsea commission (");
-    expect(admin).toContain("Revenue after Pulsea commission");
+    const renderStart = admin.indexOf("async function renderAnalytics()");
+    const renderEnd = admin.indexOf("// ─────────────────────────────\\n// SETTINGS TAB", renderStart);
+    const analyticsFunction = admin.slice(renderStart, renderEnd);
+    expect(analyticsFunction).toContain('sb.rpc("get_venue_analytics_summary"');
+    expect(analyticsFunction).toContain("buildAnalyticsFinancials");
+    expect(analyticsFunction).toContain("scheduleAnalyticsRefresh");
+    expect(analyticsFunction).not.toContain('sb.from("guests").select("*")');
+    expect(analyticsFunction).toContain("Pulsea commission (");
+    expect(analyticsFunction).toContain("Revenue after Pulsea commission");
   });
 });
