@@ -58,10 +58,18 @@ declare
   v_stats jsonb;
   v_hourly jsonb;
   v_commission smallint;
+  v_my_venue_id uuid;
+  v_my_role text;
 begin
+  select p.venue_id, p.role
+    into v_my_venue_id, v_my_role
+  from public.profiles p
+  where p.id = auth.uid()
+  limit 1;
+
   if p_venue_id is null
-     or (select private.my_venue_id()) is distinct from p_venue_id
-     or coalesce((select private.my_role()), '') not in ('owner', 'coowner') then
+     or v_my_venue_id is distinct from p_venue_id
+     or coalesce(v_my_role, '') not in ('owner', 'coowner') then
     raise exception using errcode = '42501', message = 'Not authorised to view venue analytics';
   end if;
 
