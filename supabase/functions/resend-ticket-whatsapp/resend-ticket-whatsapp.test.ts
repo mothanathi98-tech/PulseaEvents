@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
 function compact(value: string) { return value.replace(/\\s+/g, " "); }
 const page = compact(source);
+const admin = readFileSync(new URL("../../../Pulsea_admin/index.html", import.meta.url), "utf8");
 
 describe("resend-ticket-whatsapp function", () => {
   it("requires a signed-in owner or co-owner", () => {
@@ -30,9 +31,10 @@ describe("resend-ticket-whatsapp function", () => {
   });
 
   it("never sends a client-provided phone number or ticket code", () => {
-    expect(page).toContain('body: { guest_id: guestId }');
-    expect(page).toContain('guest.phone');
-    expect(page).toContain('guest.code');
+    expect(page).toContain("guest_id");
+    expect(page).toContain("String(body.guest_id || "").trim()");
+    expect(page).toContain("guest.phone");
+    expect(page).toContain("guest.code");
   });
 
   it("returns Meta provider error details without returning the access token", () => {
@@ -44,7 +46,6 @@ describe("resend-ticket-whatsapp function", () => {
 });
 
 describe("admin integration", () => {
-  const admin = readFileSync(new URL("../../../Pulsea_admin/index.html", import.meta.url), "utf8");
   it("calls the isolated function through the Supabase client", () => {
     expect(admin).toContain('const RESEND_TICKET_FUNCTION = "resend-ticket-whatsapp"');
     expect(admin).toContain("sb.functions.invoke(RESEND_TICKET_FUNCTION");
