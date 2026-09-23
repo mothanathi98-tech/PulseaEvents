@@ -1,5 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { buildPayFastCheckout } from "../_shared/payfast.ts";
+import { buildPayFastCheckout, calculateSplitCents } from "../_shared/payfast.ts";
 
 type TicketType = "Early Bird" | "General" | "VIP";
 
@@ -44,8 +44,6 @@ Deno.serve(async (req) => {
   const payFastMerchantKey = Deno.env.get("PAYFAST_MERCHANT_KEY")?.trim();
   const passphrase = Deno.env.get("PAYFAST_PASSPHRASE")?.trim();
   const sandbox = (Deno.env.get("PAYFAST_SANDBOX") || "true").toLowerCase() === "true";
-  const splitMerchantId = Deno.env.get("PAYFAST_SPLIT_MERCHANT_ID")?.trim();
-  const splitPercentageRaw = Deno.env.get("PAYFAST_SPLIT_PERCENTAGE")?.trim();
 
   if (!supabaseUrl || !serviceRoleKey || !payFastMerchantId || !payFastMerchantKey || !passphrase) {
     return json({ error: "Payment service is not configured" }, 500);
@@ -107,13 +105,27 @@ Deno.serve(async (req) => {
   if (!Number.isFinite(amountRand) || amountRand <= 0) return json({ error: "Ticket price is not configured" }, 500);
   const amountCents = Math.round(amountRand * 100);
 
-  const splitPercentage = splitPercentageRaw ? Number(splitPercentageRaw) : undefined;
-  if (splitMerchantId && (!Number.isInteger(splitPercentage) || (splitPercentage as number) < 0 || (splitPercentage as number) > 99)) {
-    return json({ error: "PayFast split pricing is misconfigured" }, 500);
+  const { data: paymentSettings, error: paymentSettingsError } = await db
+    .from("venue_payment_settings")
+    .select("commission_percentage, payfast_split_merchant_id")
+    .eq("venue_id", venueId)
+    .maybeSingle();
+
+  if (
+    paymentSettingsError ||
+    !paymentSettings ||
+    !Number.isInteger(Number(paymentSettings.commission_percentage)) ||
+    Number(paymentSettings.commission_percentage) < 0 ||
+    Number(paymentSettings.commission_percentage) > 99 ||
+    !paymentSettings.payfast_split_merchant_id?.trim()
+  ) {
+    return json({ error: "Venue PayFast payment terms are not configured" }, 500);
   }
-  if (!splitMerchantId && splitPercentageRaw) {
-    return json({ error: "PayFast split merchant is not configured" }, 500);
-  }
+
+  const splitPercentage = Number(paymentSettings.commission_percentage);
+  const splitMerchantId = paymentSettings.payfast_split_merchant_id.trim();
+  const commissionAmountCents = calculateSplitCents(amountCents, splitPercentage);
+  const venueNetAmountCents = amountCents - commissionAmountCents;
 
   const reference = newReference();
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
@@ -134,6 +146,9 @@ Deno.serve(async (req) => {
     initialization_error: null,
     initialized_at: new Date().toISOString(),
     request_fingerprint: requestFingerprint,
+    commission_percentage: splitPercentage,
+    commission_amount_cents: commissionAmountCents,
+    venue_net_amount_cents: venueNetAmountCents,
   });
   if (intentInsertError) return json({ error: "Unable to create payment intent" }, 500);
 
@@ -178,5 +193,8 @@ Deno.serve(async (req) => {
     ticket_type: ticketType,
     event_name: settings.ev_name || "Your PULSEA event",
     venue_id: venueId,
+    commission_percentage: splitPercentage,
+    commission_amount_cents: commissionAmountCents,
+    venue_net_amount_cents: venueNetAmountCents,
   });
 });
