@@ -24,10 +24,10 @@ describe("Pulsea commission analytics simulation", () => {
   });
 
   it("rounds financial values to cents", () => {
-    expect(buildAnalyticsFinancials(99.99, 4.5)).toMatchObject({
-      commissionPercentage: 4.5,
-      commissionAmount: 4.5,
-      netRevenue: 95.49,
+    expect(buildAnalyticsFinancials(99.99, 5)).toMatchObject({
+      commissionPercentage: 5,
+      commissionAmount: 5,
+      netRevenue: 94.99,
     });
   });
 });
