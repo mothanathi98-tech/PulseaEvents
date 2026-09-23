@@ -10,7 +10,7 @@ import {
   isAllowedPayFastIp,
   md5Hex,
   verifyNotificationSignature,
-} from "../supabase/functions/_shared/payfast.ts";
+} from "./payfast.ts";
 
 describe("PayFast helpers", () => {
   it("uses standard MD5 correctly", () => {
