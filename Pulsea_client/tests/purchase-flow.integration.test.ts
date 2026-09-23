@@ -21,9 +21,18 @@ const ticket = compact(ticketHtml);
 const admin = compact(adminHtml);
 
 describe("Pulsea client purchase flow", () => {
-  it("loads Paystack and starts the payment flow", () => {
-    expect(client).toContain("https://js.paystack.co/v2/inline.js");
-    expect(client).toContain("new PaystackPop()");
+  it("starts a PayFast checkout without loading Paystack", () => {
+    expect(client.toLowerCase()).not.toContain("paystack");
+    expect(client).toContain("PAYMENT_INTENT_URL");
+    expect(client).toContain("submitPayFastForm");
+    expect(client).toContain("payfast_form");
+  });
+
+  it("uses a PayFast return reference instead of trusting browser payment success", () => {
+    expect(client).toContain("payment_ref");
+    expect(client).toContain("verify-payment");
+    expect(client).toContain("payment_pending");
+    expect(client).toContain("payment_cancelled");
   });
 
   it("collects the guest information needed for the ticket", () => {
@@ -31,29 +40,18 @@ describe("Pulsea client purchase flow", () => {
     expect(client).toContain("email");
     expect(client).toContain("phone");
     expect(client).toContain("ticketType");
-    expect(client).toContain("ticketPrice");
   });
 
-  it("creates a unique ticket code and ticket URL after payment", () => {
-    expect(client).toContain("generateTicketCode");
+  it("stores delivery context before redirecting to PayFast", () => {
+    expect(client).toContain("pulsea_pending_payment");
+    expect(client).toContain("deliveryMethod");
+    expect(client).toContain("sessionStorage.setItem");
+  });
+
+  it("uses the authoritative ticket data returned by the backend", () => {
+    expect(client).toContain("ticket.code");
+    expect(client).toContain("ticket.plus_ones");
     expect(client).toContain("buildTicketUrl");
-    const code = generateTicketCode(new Uint8Array([1, 2, 3, 4, 5]));
-    const url = buildTicketUrl("https://app.test/ticket.html", code);
-    expect(code).toMatch(/^PS/);
-    expect(url).toContain(`code=${code}`);
-  });
-
-  it("saves the purchased ticket into the guests table", () => {
-    expect(client).toContain("sb.from('guests').insert(guestRow)");
-    expect(client).toContain("payment_ref");
-    expect(client).toContain("ticket_type");
-    expect(client).toContain("plus_ones");
-    expect(client).toContain("code");
-  });
-
-  it("does not lose the ticket if the optional guest columns are unavailable", () => {
-    expect(client).toContain("If insert failed");
-    expect(client).toContain("Retry with only the guaranteed base columns");
   });
 });
 
