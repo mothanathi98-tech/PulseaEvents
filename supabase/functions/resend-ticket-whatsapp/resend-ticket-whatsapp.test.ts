@@ -32,7 +32,7 @@ describe("resend-ticket-whatsapp function", () => {
 
   it("never sends a client-provided phone number or ticket code", () => {
     expect(page).toContain("guest_id");
-    expect(page).toContain("String(body.guest_id || "").trim()");
+    expect(page).toContain(`String(body.guest_id || "").trim()`);
     expect(page).toContain("guest.phone");
     expect(page).toContain("guest.code");
   });
