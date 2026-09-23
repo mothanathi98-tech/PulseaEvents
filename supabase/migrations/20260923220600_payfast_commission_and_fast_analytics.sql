@@ -90,6 +90,16 @@ begin
         else 0
       end
     ), 0),
+    'by_type', jsonb_build_object(
+      'Early Bird', count(*) filter (where g.ticket_type = 'Early Bird')::integer,
+      'General', count(*) filter (where g.ticket_type = 'General')::integer,
+      'VIP', count(*) filter (where g.ticket_type = 'VIP')::integer
+    ),
+    'prices', jsonb_build_object(
+      'Early Bird', coalesce(max(ep.price_early), 0),
+      'General', coalesce(max(ep.price_general), 0),
+      'VIP', coalesce(max(ep.price_vip), 0)
+    ),
     'checked_revenue', coalesce(sum(
       case when g.checked_in then
         case g.ticket_type
