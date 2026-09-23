@@ -979,6 +979,7 @@ async function submitRSVP() {
 }
 
 // ── REGISTRATION LOGIC ──────────────────────────────────────────────────────
+var EDGE_URL = "https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp";
 // ── WHATSAPP DELIVERY ─────────────────────────────────────────────────────────
 async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, ref, note, plusOnes) {
   try {
