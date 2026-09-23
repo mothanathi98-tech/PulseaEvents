@@ -736,62 +736,76 @@ async function manualCheckIn(id, name) {
 // ─────────────────────────────
 // ANALYTICS TAB — upgraded to 10/10
 // ─────────────────────────────
+let analyticsRefreshTimer = null;
+let analyticsLoading = false;
+let analyticsRefreshQueued = false;
+
+function scheduleAnalyticsRefresh() {
+  clearTimeout(analyticsRefreshTimer);
+  analyticsRefreshTimer = setTimeout(() => {
+    if (activeTab === "analytics") renderAnalytics();
+  }, 400);
+}
+
 async function renderAnalytics() {
-  // Pull live prices from event_settings scoped to venue
-  const ev = await getVenueEventSettings();
-  let guestsQuery = sb.from("guests").select("*");
-  if (state.venue_id) guestsQuery = guestsQuery.eq("venue_id", state.venue_id);
-  const { data: guests } = await guestsQuery;
+  if (analyticsLoading) {
+    analyticsRefreshQueued = true;
+    return;
+  }
 
-  const prices = {
-    "Early Bird": parseFloat(ev?.price_early   || 80),
-    "General":    parseFloat(ev?.price_general  || 120),
-    "VIP":        parseFloat(ev?.price_vip      || 200),
-  };
+  analyticsLoading = true;
+  try {
+    if (!state.venue_id) {
+      showToast("No venue is assigned to this account", "error");
+      return;
+    }
 
-  const all     = guests || [];
-  const inside  = all.filter(g => g.checked_in);
-  const pending = all.filter(g => !g.checked_in);
-  const total   = all.reduce((s, g) => s + 1 + (g.plus_ones || 0), 0);
-  const inTotal = inside.reduce((s, g) => s + 1 + (g.plus_ones || 0), 0);
+    const { data: rawSummary, error: summaryError } = await sb.rpc("get_venue_analytics_summary", {
+      p_venue_id: state.venue_id,
+    });
 
-  // Revenue: use live prices from settings
-  const byType = {};
-  all.forEach(g => { byType[g.ticket_type] = (byType[g.ticket_type] || 0) + 1; });
-  const revenue = Object.entries(byType).reduce((sum, [type, count]) => sum + (prices[type] || 0) * count, 0);
-  const checkedRevenue = Object.entries(
-    inside.reduce((acc, g) => { acc[g.ticket_type] = (acc[g.ticket_type] || 0) + 1; return acc; }, {})
-  ).reduce((sum, [type, count]) => sum + (prices[type] || 0) * count, 0);
+    if (summaryError) {
+      console.error("Analytics summary error:", summaryError);
+      showToast("Analytics unavailable — please refresh", "error");
+      return;
+    }
 
-  // Check-in velocity: guests checked in last 30 mins
-  const thirtyMinsAgo = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  const recentCheckIns = inside.filter(g => g.checked_in_at && g.checked_in_at > thirtyMinsAgo).length;
+    const summary = Array.isArray(rawSummary) ? rawSummary[0] : rawSummary;
+    const ticketsSold = Number(summary?.tickets_sold || 0);
+    const checkedIn = Number(summary?.checked_in || 0);
+    const total = Number(summary?.total_people || 0);
+    const pending = Math.max(0, ticketsSold - checkedIn);
+    const revenue = Number(summary?.gross_revenue || 0);
+    const checkedRevenue = Number(summary?.checked_revenue || 0);
+    const commissionPercentage = Number(summary?.commission_percentage || 0);
+    const financials = buildAnalyticsFinancials(revenue, commissionPercentage);
+    const byType = summary?.by_type || {};
+    const prices = summary?.prices || {};
+    const recentCheckIns = Number(summary?.recent_check_ins || 0);
 
-  // Hourly breakdown of check-ins (last 8 hours)
-  const now = new Date();
-  const hourBuckets = Array.from({ length: 8 }, (_, i) => {
-    const h = new Date(now - (7 - i) * 3600000);
-    return { label: h.getHours() + ":00", count: 0, key: h.getHours() };
-  });
-  inside.forEach(g => {
-    if (!g.checked_in_at) return;
-    const h = new Date(g.checked_in_at).getHours();
-    const bucket = hourBuckets.find(b => b.key === h);
-    if (bucket) bucket.count++;
-  });
-  const maxBucket = Math.max(...hourBuckets.map(b => b.count), 1);
+    const now = new Date();
+    const rawHourly = Array.isArray(summary?.hourly_counts) ? summary.hourly_counts : [];
+    const hourBuckets = Array.from({ length: 8 }, (_, i) => {
+      const h = new Date(now.getTime() - (7 - i) * 3600000);
+      return {
+        label: h.getHours() + ":00",
+        count: Number(rawHourly[i]?.count || 0),
+        key: h.getHours(),
+      };
+    });
+    const maxBucket = Math.max(...hourBuckets.map(b => b.count), 1);
 
-  const attendancePct = total ? Math.round(inTotal / total * 100) : 0;
-  const colors = { "Early Bird": "#ffc800", "General": "var(--accent)", "VIP": "var(--accent2)" };
+    const attendancePct = total ? Math.round(checkedIn / total * 100) : 0;
+    const colors = { "Early Bird": "#ffc800", "General": "var(--accent)", "VIP": "var(--accent2)" };
 
-  document.getElementById("mainContent").innerHTML = `
+    document.getElementById("mainContent").innerHTML = `
     <div class="stats-bar" style="grid-template-columns:repeat(2,1fr);">
       <div class="stat-box">
-        <div class="stat-num">${all.length}</div>
+        <div class="stat-num">${ticketsSold}</div>
         <div class="stat-label">Tickets Sold</div>
       </div>
       <div class="stat-box">
-        <div class="stat-num">${inside.length}</div>
+        <div class="stat-num">${checkedIn}</div>
         <div class="stat-label">Checked In</div>
       </div>
       <div class="stat-box">
@@ -799,7 +813,7 @@ async function renderAnalytics() {
         <div class="stat-label">Total People</div>
       </div>
       <div class="stat-box">
-        <div class="stat-num">R${revenue.toLocaleString()}</div>
+        <div class="stat-num">R${financials.grossRevenue.toLocaleString()}</div>
         <div class="stat-label">Est. Revenue</div>
       </div>
     </div>
@@ -812,7 +826,7 @@ async function renderAnalytics() {
           <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">In last 30 min</div>
         </div>
         <div style="text-align:center;flex:1;">
-          <div style="font-size:22px;font-weight:900;color:#ffc800;">${pending.length}</div>
+          <div style="font-size:22px;font-weight:900;color:#ffc800;">${pending}</div>
           <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Still Outside</div>
         </div>
         <div style="text-align:center;flex:1;">
@@ -835,9 +849,9 @@ async function renderAnalytics() {
     <div class="card">
       <div class="card-title">Ticket Breakdown</div>
       ${["Early Bird","General","VIP"].map(type => {
-        const count = byType[type] || 0;
-        const pct   = all.length ? Math.round(count / all.length * 100) : 0;
-        const typeRevenue = (prices[type] || 0) * count;
+        const count = Number(byType[type] || 0);
+        const pct   = ticketsSold ? Math.round(count / ticketsSold * 100) : 0;
+        const typeRevenue = Number(prices[type] || 0) * count;
         return `
           <div style="margin-bottom:16px;">
             <div style="display:flex;justify-content:space-between;margin-bottom:6px;align-items:center;">
@@ -856,48 +870,60 @@ async function renderAnalytics() {
       <div class="card-title">Attendance Progress</div>
       <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
         <span style="color:var(--muted);">Inside now</span>
-        <span style="font-weight:800;">${inTotal} / ${total} people
+        <span style="font-weight:800;">${checkedIn} / ${total} people
           <span class="trend-badge ${attendancePct > 50 ? 'trend-up' : 'trend-warn'}">${attendancePct}%</span>
         </span>
       </div>
       <div style="background:var(--border);border-radius:4px;height:10px;">
         <div style="background:var(--success);height:10px;border-radius:4px;width:${attendancePct}%;transition:width 0.6s ease;"></div>
       </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:8px;">${attendancePct}% attendance rate · ${inTotal} people inside</p>
+      <p style="font-size:11px;color:var(--muted);margin-top:8px;">${attendancePct}% attendance rate · ${checkedIn} people inside</p>
     </div>
 
     <div class="card">
       <div class="card-title">Revenue Breakdown</div>
       <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
         <span style="color:var(--muted);">Total ticket revenue</span>
-        <span style="font-weight:700;color:var(--success);">R${revenue.toLocaleString()}</span>
+        <span style="font-weight:700;color:var(--success);">R${financials.grossRevenue.toLocaleString()}</span>
       </div>
       <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
         <span style="color:var(--muted);">Revenue walked in</span>
         <span style="font-weight:700;color:var(--accent);">R${checkedRevenue.toLocaleString()}</span>
       </div>
-      <div style="display:flex;justify-content:space-between;padding:8px 0;">
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
         <span style="color:var(--muted);">Revenue still outside</span>
         <span style="font-weight:700;color:#ffc800;">R${(revenue - checkedRevenue).toLocaleString()}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);">
+        <span style="color:var(--muted);">Pulsea commission (${commissionPercentage}%)</span>
+        <span style="font-weight:700;">R${financials.commissionAmount.toLocaleString()}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;">
+        <span style="color:var(--muted);">Revenue after Pulsea commission</span>
+        <span style="font-weight:700;color:var(--success);">R${financials.netRevenue.toLocaleString()}</span>
       </div>
     </div>
 
     <button class="btn btn-ghost" style="width:100%;" id="refreshAnalyticsBtn">🔄 Refresh</button>
   `;
-  document.getElementById("refreshAnalyticsBtn").addEventListener("click", renderAnalytics);
+    document.getElementById("refreshAnalyticsBtn").addEventListener("click", renderAnalytics);
 
-  // ── REALTIME: auto-refresh analytics whenever any guest row changes ──
-  // This means the moment a scan checks someone in, analytics updates live
-  if (!analyticsChannel) {
-    const channelName = "analytics-guests-" + (state.venue_id || "all");
-    const changeOpts = { event: "*", schema: "public", table: "guests" };
-    if (state.venue_id) changeOpts.filter = `venue_id=eq.${state.venue_id}`;
-    analyticsChannel = sb.channel(channelName)
-      .on("postgres_changes", changeOpts, () => {
-        // Only re-render if we're still on the analytics tab
-        if (activeTab === "analytics") renderAnalytics();
-      })
-      .subscribe();
+    if (!analyticsChannel) {
+      const channelName = "analytics-guests-" + (state.venue_id || "all");
+      const changeOpts = { event: "*", schema: "public", table: "guests" };
+      if (state.venue_id) changeOpts.filter = `venue_id=eq.${state.venue_id}`;
+      analyticsChannel = sb.channel(channelName)
+        .on("postgres_changes", changeOpts, () => {
+          if (activeTab === "analytics") scheduleAnalyticsRefresh();
+        })
+        .subscribe();
+    }
+  } finally {
+    analyticsLoading = false;
+    if (analyticsRefreshQueued) {
+      analyticsRefreshQueued = false;
+      scheduleAnalyticsRefresh();
+    }
   }
 }
 
