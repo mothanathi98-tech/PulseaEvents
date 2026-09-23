@@ -27,5 +27,5 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run unit and integration tests
-        run: npx vitest run supabase/functions/_shared/payfast.test.ts Pulsea_client/tests/purchase-flow.integration.test.ts Pulsea_client/tests/prelaunch-security.test.ts supabase/functions/resend-ticket-whatsapp/resend-ticket-whatsapp.test.ts
+      - name: Run PayFast, commission and analytics tests
+        run: npx vitest run supabase/functions/_shared/payfast.test.ts Pulsea_client/tests/purchase-flow.integration.test.ts Pulsea_client/tests/prelaunch-security.test.ts supabase/functions/resend-ticket-whatsapp/resend-ticket-whatsapp.test.ts Pulsea_admin/tests/analytics-utils.test.ts Pulsea_admin/tests/payfast-commission-architecture.test.ts
