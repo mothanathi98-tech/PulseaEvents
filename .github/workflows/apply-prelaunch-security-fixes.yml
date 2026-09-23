@@ -17,7 +17,7 @@ jobs:
         env:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          if [[ "$COMMIT_MESSAGE" == *"ci: apply prelaunch payment and CDN hardening"* || "$COMMIT_MESSAGE" == *"ci: align public payment messaging with current Paystack architecture"* ]]; then
+          if [[ "$COMMIT_MESSAGE" == *"ci: apply prelaunch payment and CDN hardening"* || "$COMMIT_MESSAGE" == *"ci: align public payment messaging with current PayFast architecture"* ]]; then
             echo "Hardening commit already applied."
             exit 0
           fi
@@ -74,8 +74,8 @@ jobs:
               if old in text:
                   text = text.replace(old, new)
                   changed = True
-          if not changed:
-              raise SystemExit('Expected Paystack marketing copy was not found; refusing to commit unrelated changes.')
+          if not changed and 'PayFast' not in text:
+              raise SystemExit('Expected payment-provider marketing copy was not found; refusing to commit unrelated changes.')
           p.write_text(text, encoding='utf-8')
           PY
 
@@ -85,5 +85,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Pulsea_client/index.html Pulsea_client/tests/prelaunch-security.test.ts Pulsea_admin/index.html Pulsea_client/ticket.html Main/index.html
           git diff --cached --quiet && exit 0
-          git commit -m "ci: align public payment messaging with current Paystack architecture"
+          git commit -m "ci: align public payment messaging with current PayFast architecture"
           git push

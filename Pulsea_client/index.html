@@ -6,7 +6,7 @@
 <title>PULSEA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
-<script src="https://js.paystack.co/v2/inline.js"></script>
+
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 :root{
@@ -691,6 +691,215 @@ function startCountdown() {
 
 // ── RSVP ─────────────────────────────────────────────────────────────────────
 // ── RSVP & PAYMENT ──────────────────────────────────────────────────────────
+function submitPayFastForm(checkout) {
+  if (!checkout || checkout.method !== 'POST' || !checkout.action || !checkout.fields) {
+    throw new Error('Invalid PayFast checkout configuration');
+  }
+
+  var form = document.createElement('form');
+  form.method = 'POST';
+  form.action = checkout.action;
+  form.style.display = 'none';
+
+  Object.keys(checkout.fields).forEach(function(key) {
+    var input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = key;
+    input.value = String(checkout.fields[key]);
+    form.appendChild(input);
+  });
+
+  document.body.appendChild(form);
+  form.submit();
+}
+
+function verifyPaymentReference(reference) {
+  return fetch(
+    'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/verify-payment',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + SUPA_KEY,
+        'apikey': SUPA_KEY
+      },
+      body: JSON.stringify({ reference: reference })
+    }
+  ).then(function(res) {
+    return res.json().catch(function() { return {}; }).then(function(data) {
+      return { ok: res.ok, status: res.status, data: data };
+    });
+  });
+}
+
+function sleep(ms) {
+  return new Promise(function(resolve) { setTimeout(resolve, ms); });
+}
+
+async function finishVerifiedTicket(ticket, reference, context) {
+  var ticketCode = ticket.code;
+  var ticketType = ticket.ticket_type || context.ticketType || 'Ticket';
+  var ticketPrice = Number(ticket.price || 0);
+  var name = ticket.name || context.name || 'Guest';
+  var email = ticket.email || context.email || '';
+  var phone = ticket.phone || context.phone || '';
+  var eventName = S.name || 'Your Event';
+  var ticketUrl = buildTicketUrl(TICKET_BASE_URL, ticketCode);
+
+  deliveryMethod = context.deliveryMethod || 'email';
+
+  var whatsappOk = true;
+
+  if (deliveryMethod === 'wa') {
+    whatsappOk = await sendTicketWhatsApp(
+      name,
+      phone,
+      ticketCode,
+      ticketType,
+      ticketPrice,
+      ticketUrl,
+      eventName,
+      reference,
+      context.note || '',
+      ticket.plus_ones || 0
+    );
+  }
+
+  var subEl = document.getElementById('formSuccessSub');
+
+  if (subEl) {
+    if (deliveryMethod === 'email') {
+      subEl.innerHTML =
+        'Your payment was successful and your ticket has been sent to <strong>' +
+        email +
+        '</strong>.<br><br>' +
+        'Can’t access your email? ' +
+        '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
+        '<br><br>' +
+        'Ticket code: <strong>' + ticketCode + '</strong>';
+    } else if (whatsappOk) {
+      subEl.innerHTML =
+        'Your payment was successful and your ticket has been sent to WhatsApp.<br><br>' +
+        'Can’t find it? ' +
+        '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
+        '<br><br>' +
+        'Ticket code: <strong>' + ticketCode + '</strong>';
+    } else {
+      subEl.innerHTML =
+        'Your payment was successful and your ticket has been created.<br><br>' +
+        'We could not send the WhatsApp message automatically, but you can ' +
+        '<a href="' + ticketUrl + '" target="_blank">view your ticket here</a>.' +
+        '<br><br>' +
+        'Ticket code: <strong>' + ticketCode + '</strong>';
+    }
+  }
+
+  sessionStorage.removeItem('pulsea_pending_payment');
+
+  setTimeout(function() {
+    var form = document.getElementById('rsvpForm');
+    var success = document.getElementById('formSuccess');
+    if (form) form.style.display = 'none';
+    if (success) {
+      success.style.display = 'block';
+      success.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, 250);
+}
+
+async function resumePayFastPayment(reference, context) {
+  var btn = document.getElementById('submitBtn');
+  var originalText = btn ? btn.textContent : 'SECURE MY SPOT 🌊';
+
+  if (btn) {
+    btn.textContent = 'Confirming payment...';
+    btn.disabled = true;
+  }
+
+  var lastResponse = null;
+
+  for (var attempt = 0; attempt < 12; attempt++) {
+    try {
+      var result = await verifyPaymentReference(reference);
+      lastResponse = result;
+
+      if (result.ok && result.data && result.data.success && result.data.ticket) {
+        await finishVerifiedTicket(result.data.ticket, reference, context);
+        return;
+      }
+
+      if (result.data && result.data.reason === 'payment_pending') {
+        await sleep(1500);
+        continue;
+      }
+
+      break;
+    } catch (error) {
+      console.error('PayFast payment verification failed:', error);
+      await sleep(1500);
+    }
+  }
+
+  console.error('PayFast return could not be confirmed:', lastResponse);
+
+  if (btn) {
+    btn.textContent = originalText;
+    btn.disabled = false;
+  }
+
+  alert(
+    'Your payment could not be confirmed yet. ' +
+    'Please check your email or contact PULSEA with reference: ' + reference
+  );
+}
+
+async function handlePayFastReturn() {
+  var url = new URL(window.location.href);
+  var reference = url.searchParams.get('payment_ref');
+  var cancelled = url.searchParams.get('payment_cancelled');
+
+  if (!reference && !cancelled) return;
+
+  var context = {
+    deliveryMethod: 'email',
+    name: '',
+    email: '',
+    phone: '',
+    note: ''
+  };
+
+  try {
+    var stored = sessionStorage.getItem('pulsea_pending_payment');
+    if (stored) {
+      var parsed = JSON.parse(stored);
+      if (parsed && typeof parsed === 'object') {
+        context = Object.assign(context, parsed);
+      }
+    }
+  } catch (_) {}
+
+  // Remove callback parameters before verification so a refresh cannot
+  // accidentally repeat delivery. The reference remains server-authoritative.
+  history.replaceState({}, document.title, url.pathname + url.search.replace(/([?&])(?:payment_ref|payment_cancelled)=[^&]*(&?)/g, function(_, prefix, __) {
+    return prefix === '?' ? '?' : '';
+  }).replace(/[?&]$/, '') + url.hash);
+
+  if (cancelled) {
+    sessionStorage.removeItem('pulsea_pending_payment');
+    var btn = document.getElementById('submitBtn');
+    if (btn) {
+      btn.textContent = 'SECURE MY SPOT 🌊';
+      btn.disabled = false;
+    }
+    alert('Payment cancelled. Please try again to secure your spot.');
+    return;
+  }
+
+  if (!reference) return;
+
+  await resumePayFastPayment(reference, context);
+}
+
 async function submitRSVP() {
   var fName = document.getElementById('fName').value.trim();
   var fSurname = document.getElementById('fSurname').value.trim();
@@ -709,7 +918,6 @@ async function submitRSVP() {
 
   var parsed = parseTicketSelection(ticketValue);
   var ticketType = parsed.ticketType;
-  var ticketPrice = parsed.ticketPrice;
 
   var btn = document.getElementById('submitBtn');
   var originalText = btn.textContent;
@@ -717,21 +925,7 @@ async function submitRSVP() {
   btn.textContent = 'Processing...';
   btn.disabled = true;
 
-
-   // 3. Create the payment intent on the server.
-  // The server decides the real ticket price.
-  var paymentIntent;
-
   try {
-    console.log('Payment request body:', {
-      buyer_name: fullName,
-      buyer_email: email,
-      buyer_phone: phone,
-      ticket_type: ticketType,
-      plus_ones: parseInt(extras) || 0,
-      venue_id: window.__PULSEA_VENUE_ID || 'a0000000-0000-0000-0000-000000000001'
-    });
-
     var intentRes = await fetch(PAYMENT_INTENT_URL, {
       method: 'POST',
       headers: {
@@ -744,238 +938,50 @@ async function submitRSVP() {
         buyer_email: email,
         buyer_phone: phone,
         ticket_type: ticketType,
-        plus_ones: parseInt(extras) || 0,
+        plus_ones: parseInt(extras, 10) || 0,
         venue_id: window.__PULSEA_VENUE_ID || 'a0000000-0000-0000-0000-000000000001'
       })
     });
 
     var intentBody = {};
-
     try {
       intentBody = await intentRes.json();
     } catch (_) {}
 
-    console.log('create-payment-intent:', intentBody);
-
     if (
       !intentRes.ok ||
       !intentBody.success ||
-      !intentBody.access_code ||
-      !intentBody.reference
+      !intentBody.reference ||
+      !intentBody.payfast_form
     ) {
-      throw new Error(
-        intentBody.error || 'Unable to initialize payment'
-      );
+      throw new Error(intentBody.error || 'Unable to initialize payment');
     }
 
-    paymentIntent = intentBody;
+    sessionStorage.setItem('pulsea_pending_payment', JSON.stringify({
+      reference: intentBody.reference,
+      deliveryMethod: deliveryMethod,
+      name: fullName,
+      email: email,
+      phone: phone,
+      note: note,
+      ticketType: ticketType
+    }));
 
+    // PayFast completes checkout by navigation through a signed HTML POST.
+    // The return page only displays a ticket after the ITN has been verified.
+    submitPayFastForm(intentBody.payfast_form);
   } catch (err) {
-    console.error('Payment initialization failed:', err);
-
+    console.error('PayFast payment initialization failed:', err);
     btn.textContent = originalText;
     btn.disabled = false;
-
     alert('Payment failed to start. Please try again.');
-    return;
-  }
-
-  // 4. Open Paystack using the server-created transaction.
-  try {
-    var paystack = new PaystackPop();
-
-    paystack.resumeTransaction(
-      paymentIntent.access_code,
-      {
-        onSuccess: async function(transaction) {
-
-          console.log('Paystack success:', transaction);
-
-          await completeRegistration(
-            fullName,
-            email,
-            phone,
-            ticketType,
-            ticketPrice,
-            extras,
-            note,
-            paymentIntent.reference
-          );
-        },
-
-        onCancel: function() {
-          btn.textContent = originalText;
-          btn.disabled = false;
-
-          alert(
-            'Payment cancelled. Please try again to secure your spot.'
-          );
-        },
-
-        onError: function(error) {
-          console.error(
-            'Paystack payment error:',
-            error
-          );
-
-          btn.textContent = originalText;
-          btn.disabled = false;
-
-          alert(
-            'Payment failed. Please try again or use another payment method.'
-          );
-        }
-      }
-    );
-
-  } catch (err) {
-    console.error(
-      'Paystack checkout failed:',
-      err
-    );
-
-    btn.textContent = originalText;
-    btn.disabled = false;
-
-    alert('Payment failed. Please try again.');
   }
 }
-// ── REGISTRATION LOGIC (Runs after Payment) ──────────────────────────────────
-var EDGE_URL = 'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp';
 
-async function completeRegistration(name, email, phone, ticketType, ticketPrice, extras, note, ref) {
-  var eventName = S.name || 'Your Event';
-
-  try {
-    // 1. Ask our secure backend to verify the payment
-    //    and create/finalize the ticket.
-    var verifyRes = await fetch(
-      'https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/verify-payment',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + SUPA_KEY,
-          'apikey': SUPA_KEY
-        },
-        body: JSON.stringify({
-          reference: ref
-        })
-      }
-    );
-
-    var verifyData = await verifyRes.json();
-
-    console.log('verify-payment response:', verifyData);
-
-    if (!verifyRes.ok || !verifyData.success || !verifyData.ticket) {
-      console.error('Payment verification failed:', verifyData);
-
-      alert(
-        'Your payment was received, but we could not confirm your ticket yet. ' +
-        'Please screenshot this page and contact us. Reference: ' + ref
-      );
-
-      return;
-    }
-
-    // 2. The ticket was created by Supabase.
-    //    We use the authoritative ticket code returned by the backend.
-    var ticket = verifyData.ticket;
-    var ticketCode = ticket.code;
-
-    var ticketUrl = buildTicketUrl(
-      TICKET_BASE_URL,
-      ticketCode
-    );
-
-    console.log('Ticket confirmed:', ticket);
-
-    // 3. Deliver through the method selected by the customer.
-    var emailOk = true;
-    var whatsappOk = true;
-
-    if (deliveryMethod === 'email') {
-
-      // verify-payment already handles email delivery.
-      // We only need to tell the customer that it was sent.
-      emailOk = true;
-
-    } else {
-
-      // Send the confirmed ticket through WhatsApp.
-      whatsappOk = await sendTicketWhatsApp(
-        name,
-        phone,
-        ticketCode,
-        ticketType,
-        ticketPrice,
-        ticketUrl,
-        eventName,
-        ref,
-        note
-      );
-    }
-
-    // 4. Build the success message.
-    var subEl = document.getElementById('formSuccessSub');
-
-    if (subEl) {
-      if (deliveryMethod === 'email') {
-
-        subEl.innerHTML =
-          'Your payment was successful and your ticket has been sent to <strong>' +
-          email +
-          '</strong>.<br><br>' +
-          'Can’t access your email? ' +
-          '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
-          '<br><br>' +
-          'Ticket code: <strong>' + ticketCode + '</strong>';
-
-      } else {
-
-        if (whatsappOk) {
-
-          subEl.innerHTML =
-            'Your payment was successful and your ticket has been sent to WhatsApp.<br><br>' +
-            'Can’t find it? ' +
-            '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
-            '<br><br>' +
-            'Ticket code: <strong>' + ticketCode + '</strong>';
-
-        } else {
-
-          subEl.innerHTML =
-            'Your payment was successful and your ticket has been created.<br><br>' +
-            'We could not send the WhatsApp message automatically, but you can ' +
-            '<a href="' + ticketUrl + '" target="_blank">view your ticket here</a>.' +
-            '<br><br>' +
-            'Ticket code: <strong>' + ticketCode + '</strong>';
-        }
-      }
-    }
-
-    // 5. Show success screen.
-    setTimeout(function () {
-      document.getElementById('rsvpForm').style.display = 'none';
-      document.getElementById('formSuccess').style.display = 'block';
-      document
-        .getElementById('formSuccess')
-        .scrollIntoView({ behavior: 'smooth' });
-    }, 500);
-
-  } catch (error) {
-
-    console.error('completeRegistration error:', error);
-
-    alert(
-      'Your payment was successful, but we could not finish confirming your ticket. ' +
-      'Please contact us with reference: ' + ref
-    );
-  }
-}
+// ── REGISTRATION LOGIC ──────────────────────────────────────────────────────
+var EDGE_URL = "https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp";
 // ── WHATSAPP DELIVERY ─────────────────────────────────────────────────────────
-async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, ref, note) {
+async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, ref, note, plusOnes) {
   try {
     var waRes = await fetch(EDGE_URL, {
       method: 'POST',
@@ -991,7 +997,7 @@ async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPri
         ticket_type: ticketType,
         event_name: eventName,
         price: ticketPrice,
-        plus_ones: parseInt(document.getElementById('fExtras').value) || 0
+        plus_ones: Number(plusOnes || 0)
       })
     });
 
@@ -1063,7 +1069,9 @@ function initScrollAnimations() {
 
 // ── BOOT ─────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', function () {
-  loadSplashData();
+  loadSplashData().then(handlePayFastReturn).catch(function(error) {
+    console.error('PULSEA boot failed:', error);
+  });
 });
 </script>
 </body>

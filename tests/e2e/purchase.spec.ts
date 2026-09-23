@@ -4,7 +4,7 @@ const publicUrl = process.env.PULSEA_PUBLIC_URL;
 
 test.skip(!publicUrl, "Set PULSEA_PUBLIC_URL to run deployed purchase E2E tests");
 
-test("guest can start a ticket purchase and reach Paystack checkout", async ({ page }) => {
+test("guest can start a ticket purchase and reach PayFast checkout", async ({ page }) => {
   await page.goto(publicUrl!, { waitUntil: "networkidle" });
 
   await page.locator("#fName").fill("QA");
@@ -19,8 +19,8 @@ test("guest can start a ticket purchase and reach Paystack checkout", async ({ p
   await page.locator("#fNote").fill("QA purchase");
   await page.locator("#submitBtn").click();
 
-  // The final payment assertion must use Paystack test credentials and a test card.
-  // A full money-moving test belongs only in an isolated test merchant/project.
+  // The final payment assertion must use PayFast sandbox credentials and sandbox payment methods.
+  // A full money-moving test belongs only in the isolated PayFast sandbox.
   await expect(page.locator("#submitBtn")).toBeDisabled();
   await expect(page).toHaveURL(/https?:\/\//);
 });

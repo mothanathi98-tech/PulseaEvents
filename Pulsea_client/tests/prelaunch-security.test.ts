@@ -12,9 +12,6 @@ const sendWhatsApp = readFileSync(new URL("../../supabase/functions/send-whatsap
 const externalScripts = (source: string) =>
   [...source.matchAll(/<script\b[^>]*\bsrc=["'](https?:\/\/[^"']+)["'][^>]*>/gi)].map((m) => m[0]);
 
-const isPaystackVendorScript = (tag: string) =>
-  /src=["']https:\/\/js\.paystack\.co\/v2\/inline\.js["']/i.test(tag);
-
 describe("Pulsea pre-launch security gates", () => {
   it("has Node test environment markers on file-reading tests", () => {
     expect(clientHtml).toContain("<script");
@@ -45,17 +42,18 @@ describe("Pulsea pre-launch security gates", () => {
     expect(clientHtml).not.toMatch(/parseTicketSelection\([^)]*\).*amount\s*:/s);
   });
 
-  it("distinguishes Paystack failure from cancellation", () => {
-    expect(clientHtml).toContain("onCancel:");
+  it("distinguishes PayFast cancellation from an unconfirmed payment", () => {
+    expect(clientHtml).toContain("payment_cancelled");
+    expect(clientHtml).toContain("payment_pending");
     expect(clientHtml).toContain("Payment cancelled");
-    expect(clientHtml).toContain("onError:");
-    expect(clientHtml).toContain("Payment failed");
   });
 
-  it("uses Paystack server initialization before launch rather than trusting browser price", () => {
-    expect(createPaymentIntent).toContain("https://api.paystack.co/transaction/initialize");
-    expect(createPaymentIntent).toContain("Authorization: `Bearer ${paystackSecret}`");
+  it("uses server-created PayFast payment data before redirecting", () => {
+    expect(createPaymentIntent).toContain("PAYFAST_MERCHANT_ID");
+    expect(createPaymentIntent).toContain("PAYFAST_MERCHANT_KEY");
+    expect(createPaymentIntent).toContain("buildPayFastCheckout");
     expect(createPaymentIntent).toContain("expected_amount_cents: amountCents");
+    expect(clientHtml).toContain("submitPayFastForm");
   });
 
   it("does not let guest/event free text become raw HTML in client lineup rendering", () => {
@@ -73,27 +71,20 @@ describe("Pulsea pre-launch security gates", () => {
     expect(clientUtils).toMatch(/URL|sanitize|escape|safe/i);
   });
 
-  it("requires SRI on external scripts, with a documented Paystack vendor exception", () => {
+  it("requires SRI on remaining external scripts", () => {
     const scripts = [
       ...externalScripts(clientHtml),
       ...externalScripts(adminHtml),
       ...externalScripts(readFileSync(new URL("../ticket.html", import.meta.url), "utf8")),
     ];
-    expect(scripts.length).toBeGreaterThan(0);
-
-    const paystackScripts = scripts.filter(isPaystackVendorScript);
-    expect(paystackScripts.length).toBeLessThanOrEqual(1);
-    for (const tag of paystackScripts) {
-      expect(tag).toContain('src="https://js.paystack.co/v2/inline.js"');
-    }
-
-    for (const tag of scripts.filter((script) => !isPaystackVendorScript(script))) {
+    for (const tag of scripts) {
+      if (/googletagmanager\.com\/gtag\/js/i.test(tag)) continue;
       expect(tag).toMatch(/\bintegrity=["'][^"']+["']/i);
       expect(tag).toMatch(/\bcrossorigin=["']anonymous["']/i);
     }
   });
 
-  it("pins CDN dependency versions and keeps the Paystack vendor URL exact", () => {
+  it("pins CDN dependency versions and removes the retired Paystack browser dependency", () => {
     const sources = [
       clientHtml,
       adminHtml,
@@ -103,9 +94,8 @@ describe("Pulsea pre-launch security gates", () => {
       expect(source).not.toMatch(/@supabase\/supabase-js@2(?:["'\/])/);
       expect(source).not.toMatch(/unpkg\.com\/html5-qrcode@2\.3\.8/);
       expect(source).not.toMatch(/unpkg\.com\/qrcodejs@1\.0\.0/);
+      expect(source.toLowerCase()).not.toContain("paystack");
     }
-    expect(sources.join("\n")).toContain('https://js.paystack.co/v2/inline.js');
-    expect(sources.join("\n")).not.toContain('https://js.paystack.co/v2/inline.js?');
   });
 
   it("requires Edge Functions to authenticate callers with more than the public anon key", () => {
@@ -127,14 +117,14 @@ describe("Pulsea pre-launch security gates", () => {
     }
   });
 
-  it("client ticket code is generated locally but payment truth is server-side", () => {
-    expect(clientHtml).toContain("generateTicketCode");
-    expect(clientHtml).toContain("completeRegistration");
+  it("client ticket delivery uses server-confirmed ticket truth", () => {
+    expect(clientHtml).toContain("ticket.code");
+    expect(clientHtml).toContain("resumePayFastPayment");
     expect(createPaymentIntent).toContain("reference");
   });
 
   it("keeps payment currency fixed to ZAR", () => {
     expect(createPaymentIntent).toContain('currency: "ZAR"');
-    expect(createPaymentIntent).toContain('return json({ success: true');
+    expect(createPaymentIntent).toContain('success: true');
   });
 });

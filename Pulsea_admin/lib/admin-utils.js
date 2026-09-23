@@ -46,6 +46,24 @@ export function imageFieldForSlot(slot) {
 }
 
 /** @param {Array<{ checked_in?: boolean; plus_ones?: number; ticket_type?: string }>} guests @param {{ "Early Bird"?: number; General?: number; VIP?: number }} prices */
+/** @param {number} grossRevenue @param {number} commissionPercentage */
+export function buildAnalyticsFinancials(grossRevenue, commissionPercentage) {
+  const grossCents = Math.round(Number(grossRevenue || 0) * 100);
+  const percentage = Number(commissionPercentage || 0);
+  if (!Number.isFinite(grossCents) || grossCents < 0) throw new Error("Invalid gross revenue");
+  if (!Number.isInteger(percentage) || percentage < 0 || percentage > 99) {
+    throw new Error("Commission percentage must be between 0 and 99");
+  }
+  const commissionCents = Math.round(grossCents * percentage / 100);
+  const netCents = Math.max(0, grossCents - commissionCents);
+  return {
+    grossRevenue: grossCents / 100,
+    commissionPercentage: percentage,
+    commissionAmount: commissionCents / 100,
+    netRevenue: netCents / 100,
+  };
+}
+
 export function computeAnalytics(guests, prices) {
   const all = guests || [];
   const inside = all.filter((g) => g.checked_in);

@@ -1,0 +1,2 @@
+[functions.payfast-itn]
+verify_jwt = false
