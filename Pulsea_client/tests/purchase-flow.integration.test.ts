@@ -215,9 +215,9 @@ describe("Purchase-flow negative cases", () => {
     expect(client).toContain("Payment cancelled");
   });
 
-  it("has explicit ticket insert error handling", () => {
-    expect(client).toContain("insertRes.error");
-    expect(client).toMatch(/Ticket save failed|problem saving your ticket/);
+  it("has explicit server-side payment verification handling", () => {
+    expect(client).toContain("verifyPaymentReference");
+    expect(client).toContain("Payment could not be confirmed");
   });
 
   it("does not treat an email failure as a missing ticket", () => {
