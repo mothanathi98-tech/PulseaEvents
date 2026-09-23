@@ -37,7 +37,7 @@ describe("PayFast commission architecture", () => {
 
   it("uses one server-side analytics aggregate instead of downloading every guest row", () => {
     const renderStart = admin.indexOf("async function renderAnalytics()");
-    const renderEnd = admin.indexOf("// ─────────────────────────────\\n// SETTINGS TAB", renderStart);
+    const renderEnd = admin.indexOf("// ─────────────────────────────\n// SETTINGS TAB", renderStart);
     const analyticsFunction = admin.slice(renderStart, renderEnd);
     expect(analyticsFunction).toContain('sb.rpc("get_venue_analytics_summary"');
     expect(analyticsFunction).toContain("buildAnalyticsFinancials");
