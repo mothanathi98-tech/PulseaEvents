@@ -97,7 +97,7 @@ describe("PayFast helpers", () => {
     });
 
     const split = JSON.parse(checkout.fields.setup);
-    expect(split.split_payment.merchant_id).toBe(20000000);
+    expect(split.split_payment.merchant_id).toBe("20000000");
     expect(split.split_payment.amount).toBe(38600);
     expect(split.split_payment.percentage).toBeUndefined();
     expect(checkout.fields.setup).not.toContain("secret pass");
