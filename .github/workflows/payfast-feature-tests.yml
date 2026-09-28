@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/payfast-payment
+      - feature/payfast-migration-2026
   pull_request:
     branches:
       - main
