@@ -114,7 +114,7 @@ Deno.serve(async (req) => {
   if (
     paymentSettingsError ||
     !paymentSettings ||
-    !Number.isInteger(Number(paymentSettings.commission_percentage)) ||
+    !Number.isFinite(Number(paymentSettings.commission_percentage)) ||
     Number(paymentSettings.commission_percentage) < 0 ||
     Number(paymentSettings.commission_percentage) > 99 ||
     !paymentSettings.payfast_split_merchant_id?.trim()
@@ -122,9 +122,9 @@ Deno.serve(async (req) => {
     return json({ error: "Venue PayFast payment terms are not configured" }, 500);
   }
 
-  const splitPercentage = Number(paymentSettings.commission_percentage);
+  const commissionPercentage = Number(paymentSettings.commission_percentage);
   const splitMerchantId = paymentSettings.payfast_split_merchant_id.trim();
-  const commissionAmountCents = calculateSplitCents(amountCents, splitPercentage);
+  const commissionAmountCents = calculateSplitCents(amountCents, commissionPercentage);
   const venueNetAmountCents = amountCents - commissionAmountCents;
 
   const reference = newReference();
@@ -146,7 +146,7 @@ Deno.serve(async (req) => {
     initialization_error: null,
     initialized_at: new Date().toISOString(),
     request_fingerprint: requestFingerprint,
-    commission_percentage: splitPercentage,
+    commission_percentage: commissionPercentage,
     commission_amount_cents: commissionAmountCents,
     venue_net_amount_cents: venueNetAmountCents,
   });
@@ -180,7 +180,10 @@ Deno.serve(async (req) => {
     itemName: `${settings.ev_name || "PULSEA Event"} — ${ticketType}`,
     itemDescription: "Ticket purchased through PULSEA",
     splitMerchantId,
-    splitPercentage,
+    // The platform is the primary PayFast merchant. The venue receives the
+    // exact post-commission share as a fixed cent split, which also supports
+    // fractional commercial rates such as 3.5%.
+    splitAmountCents: venueNetAmountCents,
   });
 
   return json({
