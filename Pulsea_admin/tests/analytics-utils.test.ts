@@ -12,6 +12,15 @@ describe("Pulsea commission analytics simulation", () => {
     });
   });
 
+  it("simulates a fractional 3.5% commission exactly", () => {
+    expect(buildAnalyticsFinancials(400, 3.5)).toEqual({
+      grossRevenue: 400,
+      commissionPercentage: 3.5,
+      commissionAmount: 14,
+      netRevenue: 386,
+    });
+  });
+
   it("keeps an existing financial snapshot stable when the future commission changes", () => {
     const existingSnapshot = buildAnalyticsFinancials(500, 4);
     const newTransaction = buildAnalyticsFinancials(500, 7);

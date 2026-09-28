@@ -11,6 +11,10 @@ const migration = readFileSync(
   "utf8",
 );
 const admin = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const decimalMigration = readFileSync(
+  new URL("../../supabase/migrations/20260928180000_payfast_decimal_commission_and_exact_split.sql", import.meta.url),
+  "utf8",
+);
 
 describe("PayFast commission architecture", () => {
   it("reads venue payment terms instead of environment commission settings", () => {
@@ -19,6 +23,18 @@ describe("PayFast commission architecture", () => {
     expect(createPayment).toContain("payfast_split_merchant_id");
     expect(createPayment).not.toContain("PAYFAST_SPLIT_PERCENTAGE");
     expect(createPayment).not.toContain("PAYFAST_SPLIT_MERCHANT_ID");
+  });
+
+  it("sends the venue net as the PayFast split instead of sending Pulsea's commission to the venue", () => {
+    expect(createPayment).toContain("const commissionPercentage = Number(paymentSettings.commission_percentage)");
+    expect(createPayment).toContain("const venueNetAmountCents = amountCents - commissionAmountCents");
+    expect(createPayment).toContain("splitAmountCents: venueNetAmountCents");
+    expect(createPayment).not.toContain("splitPercentage: splitPercentage");
+  });
+
+  it("supports decimal commission rates at database precision", () => {
+    expect(decimalMigration).toContain("type numeric(5,2)");
+    expect(decimalMigration).toContain("commission_percentage >= 0 and commission_percentage <= 99");
   });
 
   it("stores the commercial snapshot on the payment intent", () => {

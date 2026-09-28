@@ -126,7 +126,7 @@ export function calculateSplitCents(
   maximumCents?: number,
 ): number {
   if (!Number.isInteger(grossCents) || grossCents < 0) throw new Error("Invalid gross amount");
-  if (!Number.isInteger(percentage) || percentage < 0 || percentage > 99) throw new Error("Split percentage must be an integer from 0 to 99");
+  if (!Number.isFinite(percentage) || percentage < 0 || percentage > 99) throw new Error("Split percentage must be between 0 and 99");
 
   let split = Math.round(grossCents * percentage / 100);
   if (minimumCents !== undefined) split = Math.max(split, minimumCents);
@@ -174,6 +174,7 @@ export type PayFastCheckoutOptions = {
   itemDescription?: string;
   splitMerchantId?: string;
   splitPercentage?: number;
+  splitAmountCents?: number;
   splitMinimumCents?: number;
   splitMaximumCents?: number;
 };
@@ -197,15 +198,26 @@ export function buildPayFastCheckout(options: PayFastCheckoutOptions) {
   if (options.cellNumber) fields.cell_number = options.cellNumber;
 
   if (options.splitMerchantId) {
-    if (!Number.isInteger(options.splitPercentage) || (options.splitPercentage as number) < 0 || (options.splitPercentage as number) > 99) {
-      throw new Error("PayFast split percentage must be an integer from 0 to 99");
-    }
-    const split: Record<string, number | string> = {
+    const split: Record<string, string | number> = {
       merchant_id: options.splitMerchantId,
-      percentage: options.splitPercentage as number,
     };
-    if (options.splitMinimumCents !== undefined) split.min = centsToAmount(options.splitMinimumCents);
-    if (options.splitMaximumCents !== undefined) split.max = centsToAmount(options.splitMaximumCents);
+
+    if (options.splitAmountCents !== undefined) {
+      if (!Number.isInteger(options.splitAmountCents) || options.splitAmountCents < 0) {
+        throw new Error("PayFast split amount must be a non-negative integer number of cents");
+      }
+      split.amount = options.splitAmountCents;
+    } else if (options.splitPercentage !== undefined) {
+      if (!Number.isInteger(options.splitPercentage) || options.splitPercentage < 0 || options.splitPercentage > 99) {
+        throw new Error("PayFast percentage splits must use a whole number; use splitAmountCents for fractional rates");
+      }
+      split.percentage = options.splitPercentage;
+    } else {
+      throw new Error("PayFast split requires an amount or percentage");
+    }
+
+    if (options.splitMinimumCents !== undefined) split.min = options.splitMinimumCents;
+    if (options.splitMaximumCents !== undefined) split.max = options.splitMaximumCents;
     fields.setup = JSON.stringify({ split_payment: split });
   }
 
