@@ -69,6 +69,40 @@ describe("PayFast helpers", () => {
     expect(calculateSplitCents(40000, 10, undefined, 3000)).toBe(3000);
   });
 
+  it("supports an exact fixed-cent venue split for a fractional Pulsea commission", () => {
+    const grossCents = 40000;
+    const commissionPercentage = 3.5;
+    const commissionCents = calculateSplitCents(grossCents, commissionPercentage);
+    const venueNetCents = grossCents - commissionCents;
+
+    expect(commissionCents).toBe(1400);
+    expect(venueNetCents).toBe(38600);
+
+    const checkout = buildPayFastCheckout({
+      merchantId: "10000100",
+      merchantKey: "46f0cd694581a",
+      passphrase: "secret pass",
+      sandbox: true,
+      returnUrl: "https://app.example/return",
+      cancelUrl: "https://app.example/cancel",
+      notifyUrl: "https://project.supabase.co/functions/v1/payfast-itn",
+      nameFirst: "Nkosinathi",
+      nameLast: "Mpansa",
+      email: "buyer@example.com",
+      paymentId: "pulsea_fractional",
+      amountCents: grossCents,
+      itemName: "PULSEA Event — General",
+      splitMerchantId: "20000000",
+      splitAmountCents: venueNetCents,
+    });
+
+    const split = JSON.parse(checkout.fields.setup);
+    expect(split.split_payment.merchant_id).toBe(20000000);
+    expect(split.split_payment.amount).toBe(38600);
+    expect(split.split_payment.percentage).toBeUndefined();
+    expect(checkout.fields.setup).not.toContain("secret pass");
+  });
+
   it("builds a sandbox checkout form without leaking the passphrase", () => {
     const checkout = buildPayFastCheckout({
       merchantId: "10000100",
