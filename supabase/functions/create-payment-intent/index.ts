@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
     !Number.isFinite(Number(paymentSettings.commission_percentage)) ||
     Number(paymentSettings.commission_percentage) < 0 ||
     Number(paymentSettings.commission_percentage) > 99 ||
-    !paymentSettings.payfast_split_merchant_id?.trim()
+    !/^\d{8}$/.test(paymentSettings.payfast_split_merchant_id?.trim() || "")
   ) {
     return json({ error: "Venue PayFast payment terms are not configured" }, 500);
   }
