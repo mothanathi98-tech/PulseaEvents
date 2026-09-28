@@ -198,8 +198,8 @@ export function buildPayFastCheckout(options: PayFastCheckoutOptions) {
   if (options.cellNumber) fields.cell_number = options.cellNumber;
 
   if (options.splitMerchantId) {
-    const split: Record<string, number> = {
-      merchant_id: Number(options.splitMerchantId),
+    const split: Record<string, string | number> = {
+      merchant_id: options.splitMerchantId,
     };
 
     if (options.splitAmountCents !== undefined) {
