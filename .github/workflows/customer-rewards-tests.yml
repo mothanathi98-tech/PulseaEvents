@@ -1,0 +1,64 @@
+name: Customer rewards and main compatibility tests
+
+on:
+  push:
+    branches:
+      - feature/customer-rewards-partner-tiers
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  feature-tests:
+    name: Feature branch full test suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch and history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch untouched main for compatibility assertions
+        run: git fetch origin main:refs/remotes/origin/main
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Run the complete feature test suite
+        run: npm test
+
+  main-regression:
+    name: Run untouched main branch test suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch and history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch main
+        run: |
+          git fetch origin main:refs/remotes/origin/main
+          git worktree add /tmp/pulsea-main origin/main
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install main branch dependencies
+        working-directory: /tmp/pulsea-main
+        run: npm ci
+
+      - name: Run main's complete test suite unchanged
+        working-directory: /tmp/pulsea-main
+        run: npm test
