@@ -170,6 +170,17 @@ begin
     raise exception 'Scenario E failed: referrer fast-pass voucher was not created';
   end if;
 
+  select count(*) into v_reward_count
+  from public.referral_notifications
+  where guest_id = v_referral_guest
+    and referrer_customer_id = v_referrer
+    and referred_customer_id = (
+      select customer_id from public.guests where id = v_referral_guest
+    );
+  if v_reward_count <> 1 then
+    raise exception 'Scenario E failed: verified referral notification was not enqueued exactly once';
+  end if;
+
   -- C/D: QR and manual code entry share the same check_in_guest path.
   insert into public.venues(id, name, slug)
   values (v_first_venue, 'Rewards Test First Hour Venue', 'test-first-' || v_suffix);
