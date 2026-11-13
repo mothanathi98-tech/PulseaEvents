@@ -65,8 +65,8 @@ async function sendEmail(
 ): Promise<"sent" | "pending" | "skipped" | "failed"> {
   if (!guest.email) return "skipped";
   const apiKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("RESEND_FROM");
-  if (!apiKey || !from) return "pending";
+  const from = Deno.env.get("RESEND_FROM") || "PULSEA Tickets <onboarding@resend.dev>";
+  if (!apiKey) return "pending";
 
   const eventName = safeText(event.name || "the event");
   const html = [
