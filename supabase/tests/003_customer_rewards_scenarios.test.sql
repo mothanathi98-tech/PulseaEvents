@@ -275,7 +275,7 @@ begin
 
   v_tier := public.evaluate_venue_partner_tier(v_gold_venue);
   if v_tier ->> 'partner_tier' <> 'gold'
-     or not coalesce((v_tier ->> 'upgraded_now')::boolean, false) then
+     or not coalesce((v_tier ->> 'gold_eligible')::boolean, false) then
     raise exception 'Scenario G failed: venue should upgrade to Gold (result=%)', v_tier;
   end if;
 
