@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { buildWhatsAppMessage, type WhatsAppPayload } from "./index.ts";
+import { buildWhatsAppMessage, type WhatsAppPayload } from "../_shared/whatsapp-ticket-template.ts";
 
 const base: WhatsAppPayload = {
   phone: "0821234567",
