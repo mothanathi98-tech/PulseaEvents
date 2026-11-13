@@ -264,6 +264,9 @@ footer{padding:48px 24px;text-align:center;border-top:1px solid var(--border);z-
         <div class="ticket-name">EARLY BIRD</div>
         <div class="ticket-price" id="priceEarlyDisplay">R80</div>
         <div class="ticket-per">per person</div>
+        <div style="margin:0 0 18px;padding:11px 12px;border:1px solid rgba(0,230,118,.32);border-radius:10px;background:rgba(0,230,118,.08);color:#b8f7d0;font-size:11px;line-height:1.55;font-weight:700;">
+          🎁 Buy 30+ days before doors open (or choose Early Bird) and unlock a Free Welcome Drink + 50 Pulsea Points.
+        </div>
         <ul class="ticket-perks">
           <li><span class="tick">✓</span> General admission</li>
           <li><span class="tick">✓</span> Pool access all night</li>
@@ -447,6 +450,11 @@ footer{padding:48px 24px;text-align:center;border-top:1px solid var(--border);z-
         <div class="form-field">
           <label class="form-label">Number of Extras (0 if solo)</label>
           <input class="form-input" id="fExtras" placeholder="0" type="number" min="0" max="10" value="0"/>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Promo / Referral Code</label>
+          <input class="form-input" id="fPromo" placeholder="Enter a voucher or friend's referral code" type="text" autocomplete="off"/>
+          <p style="font-size:11px;color:var(--muted);line-height:1.5;">A valid referral gives you R20 off. Reward vouchers can only be used once by their owner.</p>
         </div>
         <div class="form-field">
           <label class="form-label">Any special requests?</label>
@@ -747,6 +755,13 @@ async function finishVerifiedTicket(ticket, reference, context) {
   var ticketUrl = buildTicketUrl(TICKET_BASE_URL, ticketCode);
 
   deliveryMethod = context.deliveryMethod || 'email';
+  var referralLink = '';
+  if (ticket.referral_code) {
+    var referralUrl = new URL('./', window.location.href);
+    referralUrl.searchParams.set('ref', ticket.referral_code);
+    referralLink = referralUrl.toString();
+  }
+  var rewardText = Array.isArray(ticket.reward_types) ? ticket.reward_types.join(', ') : '';
 
   var whatsappOk = true;
 
@@ -761,7 +776,10 @@ async function finishVerifiedTicket(ticket, reference, context) {
       eventName,
       reference,
       context.note || '',
-      ticket.plus_ones || 0
+      ticket.plus_ones || 0,
+      ticket.reward_unlocked === true,
+      rewardText,
+      referralLink
     );
   }
 
@@ -776,14 +794,18 @@ async function finishVerifiedTicket(ticket, reference, context) {
         'Can’t access your email? ' +
         '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
         '<br><br>' +
-        'Ticket code: <strong>' + ticketCode + '</strong>';
+        'Ticket code: <strong>' + ticketCode + '</strong>' +
+        (referralLink ? '<br><br>Invite a friend: <a href="' + referralLink + '">' + referralLink + '</a>. They get R20 off and you earn 100 Pulsea Points after their paid booking.' : '') +
+        (rewardText ? '<br><br><strong>Unlocked perk:</strong> ' + rewardText : '');
     } else if (whatsappOk) {
       subEl.innerHTML =
         'Your payment was successful and your ticket has been sent to WhatsApp.<br><br>' +
         'Can’t find it? ' +
         '<a href="' + ticketUrl + '" target="_blank">View your ticket here</a>.' +
         '<br><br>' +
-        'Ticket code: <strong>' + ticketCode + '</strong>';
+        'Ticket code: <strong>' + ticketCode + '</strong>' +
+        (referralLink ? '<br><br>Invite a friend: <a href="' + referralLink + '">' + referralLink + '</a>.' : '') +
+        (rewardText ? '<br><br><strong>Unlocked perk:</strong> ' + rewardText : '');
     } else {
       subEl.innerHTML =
         'Your payment was successful and your ticket has been created.<br><br>' +
@@ -907,6 +929,7 @@ async function submitRSVP() {
   var phone = document.getElementById('fPhone').value.trim();
   var ticketValue = document.getElementById('fTicket').value;
   var extras = document.getElementById('fExtras').value;
+  var promoCode = document.getElementById('fPromo').value.trim();
   var note = document.getElementById('fNote').value.trim();
 
   var fullName = (fName + ' ' + fSurname).trim();
@@ -939,6 +962,7 @@ async function submitRSVP() {
         buyer_phone: phone,
         ticket_type: ticketType,
         plus_ones: parseInt(extras, 10) || 0,
+        promo_code: promoCode || null,
         venue_id: window.__PULSEA_VENUE_ID || 'a0000000-0000-0000-0000-000000000001'
       })
     });
@@ -981,7 +1005,7 @@ async function submitRSVP() {
 // ── REGISTRATION LOGIC ──────────────────────────────────────────────────────
 var EDGE_URL = "https://zmtowqobvcrghtnuossz.supabase.co/functions/v1/send-whatsapp";
 // ── WHATSAPP DELIVERY ─────────────────────────────────────────────────────────
-async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, ref, note, plusOnes) {
+async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPrice, ticketUrl, eventName, ref, note, plusOnes, rewardUnlocked, rewardTypes, referralLink) {
   try {
     var waRes = await fetch(EDGE_URL, {
       method: 'POST',
@@ -997,7 +1021,10 @@ async function sendTicketWhatsApp(name, phone, ticketCode, ticketType, ticketPri
         ticket_type: ticketType,
         event_name: eventName,
         price: ticketPrice,
-        plus_ones: Number(plusOnes || 0)
+        plus_ones: Number(plusOnes || 0),
+        reward_unlocked: rewardUnlocked === true,
+        reward_types: rewardTypes ? rewardTypes.split(',').map(function(value) { return value.trim(); }).filter(Boolean) : [],
+        referral_link: referralLink || undefined
       })
     });
 
@@ -1069,6 +1096,11 @@ function initScrollAnimations() {
 
 // ── BOOT ─────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', function () {
+  var referralCode = new URL(window.location.href).searchParams.get('ref');
+  if (referralCode) {
+    var promoInput = document.getElementById('fPromo');
+    if (promoInput && !promoInput.value) promoInput.value = referralCode.toUpperCase();
+  }
   loadSplashData().then(handlePayFastReturn).catch(function(error) {
     console.error('PULSEA boot failed:', error);
   });
