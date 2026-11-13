@@ -220,7 +220,7 @@ export async function handlePostEventRewards(req: Request): Promise<Response> {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!supabaseUrl || !serviceRoleKey || !bearer) {
     return json({ error: "Service authorization required" }, 401);
   }
