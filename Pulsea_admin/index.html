@@ -884,6 +884,15 @@ async function renderAnalytics() {
     });
     const rewardSummary = Array.isArray(rewardSummaryRaw) ? rewardSummaryRaw[0] : (rewardSummaryRaw || {});
     if (rewardSummaryError) console.warn("Rewards analytics unavailable:", rewardSummaryError.message);
+    const { data: partnerStatusRaw, error: partnerStatusError } = await sb.rpc("get_venue_partner_status", {
+      p_venue_id: state.venue_id,
+    });
+    const partnerStatus = Array.isArray(partnerStatusRaw) ? partnerStatusRaw[0] : (partnerStatusRaw || {});
+    if (partnerStatusError) console.warn("Partner tip unavailable:", partnerStatusError.message);
+    const partnerDaysAhead = Number(partnerStatus.days_published_before_event || 0);
+    const partnerSellThrough = Number(partnerStatus.sell_through_percent || 0);
+    const showPartnerTip = partnerStatus.partner_tier !== "gold" &&
+      (partnerDaysAhead < 30 || partnerSellThrough < 80);
     const earlyArrivals = Number(rewardSummary.early_arrivals_first_hour || 0);
     const earlyArrivalsPct = Number(rewardSummary.early_arrivals_percentage || 0);
     const earlyBirdTickets = Number(rewardSummary.early_bird_tickets || 0);
@@ -982,6 +991,16 @@ async function renderAnalytics() {
       </div>
     </div>
 
+    ${showPartnerTip ? `
+    <div class="card" style="border:1px solid rgba(255,200,0,.3);">
+      <div class="card-title">Gold Partner Growth Tip</div>
+      <p style="font-size:13px;line-height:1.6;color:var(--muted);">Events listed 30+ days early sell 3x faster—publish your next date early to unlock Gold fee discounts.</p>
+      <div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:11px;">
+        <span>Published lead time: ${partnerDaysAhead.toFixed(1)} / 30 days</span>
+        <strong>${partnerSellThrough.toFixed(1)}% / 80% sold</strong>
+      </div>
+    </div>
+    ` : ""}
     <div class="card">
       <div class="card-title">Ticket Breakdown</div>
       ${["Early Bird","General","VIP"].map(type => {
