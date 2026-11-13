@@ -146,6 +146,11 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
       <div id="tCheckedIn" style="display:none">
         <div class="checked-badge">✅ Checked In</div>
       </div>
+
+      <div id="tUnlockedPerk" style="display:none;margin:16px auto 0;padding:14px;border:1px solid #16a34a;border-radius:12px;background:#052e16;color:#dcfce7;max-width:320px;text-align:center;">
+        <div style="font-size:11px;font-weight:900;letter-spacing:2px;">🎁 UNLOCKED PERK</div>
+        <div id="tUnlockedPerkText" style="font-size:13px;font-weight:700;margin-top:6px;"></div>
+      </div>
     </div>
 
     <!-- Details grid -->
@@ -172,6 +177,12 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
   <div class="instructions">
     <p><strong>📱 How to use your ticket</strong><br/>
     Screenshot or bookmark this page. At the door, open this link and show the QR code to the scanner. Your unique code is also accepted manually.</p>
+  </div>
+
+  <div class="instructions" id="tReferralSection" style="display:none;">
+    <p><strong>🤝 Invite a friend and earn 100 Pulsea Points</strong><br/>
+    Your friend gets R20 off their first paid booking. Share your personal link:</p>
+    <p id="tReferralLink" style="word-break:break-all;font-size:12px;margin-top:8px;"></p>
   </div>
 
   <button class="save-btn" onclick="window.print()">📥 Save / Print Ticket</button>
@@ -213,7 +224,7 @@ async function loadTicket() {
   // policy by design, and the two-argument form activates the existing
   // check_scan_rate_limit() throttling against code-enumeration attempts.
   var fingerprint = getOrCreateFingerprint();
-  var gRes = await sb.rpc('get_ticket_by_code', {
+  var gRes = await sb.rpc('get_ticket_by_code_v2', {
     lookup_code: code,
     p_scanner_fingerprint: fingerprint
   });
@@ -245,8 +256,29 @@ async function loadTicket() {
   setText('tPlusOnes', view.plusOnes);
   document.title = view.pageTitle;
 
+
   if (view.checkedIn) {
     document.getElementById('tCheckedIn').style.display = 'block';
+  }
+
+  if (g.reward_unlocked && Array.isArray(g.reward_types) && g.reward_types.length) {
+    var rewardLabels = {
+      FREE_WELCOME_DRINK: 'Free Welcome Drink — show at the bar',
+      SKIP_THE_QUEUE: 'Skip-the-Queue Fast Pass',
+      VIP_WRISTBAND: 'VIP Wristband',
+      NEXT_EVENT_DISCOUNT: 'Next Event Discount'
+    };
+    document.getElementById('tUnlockedPerkText').textContent = g.reward_types
+      .map(function(type) { return rewardLabels[type] || String(type).replace(/_/g, ' '); })
+      .join(' · ');
+    document.getElementById('tUnlockedPerk').style.display = 'block';
+  }
+
+  if (g.referral_code) {
+    var referralUrl = new URL('./', window.location.href);
+    referralUrl.searchParams.set('ref', g.referral_code);
+    document.getElementById('tReferralLink').textContent = referralUrl.toString();
+    document.getElementById('tReferralSection').style.display = 'block';
   }
 
   // Generate QR code
