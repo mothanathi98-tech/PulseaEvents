@@ -220,14 +220,21 @@ export async function handlePostEventRewards(req: Request): Promise<Response> {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!supabaseUrl || !serviceRoleKey || bearer !== serviceRoleKey) {
+  const bearer = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  if (!supabaseUrl || !serviceRoleKey || !bearer) {
     return json({ error: "Service authorization required" }, 401);
   }
 
   const db = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  const { data: trustedCron, error: cronAuthError } = await db.rpc(
+    "verify_rewards_cron_token",
+    { p_token: bearer },
+  );
+  if (cronAuthError || trustedCron !== true) {
+    return json({ error: "Invalid post-event scheduler credential" }, 401);
+  }
 
   const cutoff = todayStartJohannesburg().toISOString();
   const { data: events, error: eventError } = await db
