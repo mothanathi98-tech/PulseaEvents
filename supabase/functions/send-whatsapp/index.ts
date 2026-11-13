@@ -175,10 +175,19 @@ export async function handleSendWhatsApp(req: Request): Promise<Response> {
 
   let referralLink: string | undefined;
   const publicBaseUrl = Deno.env.get("PUBLIC_TICKET_BASE_URL");
-  if (publicBaseUrl && customer?.referral_code) {
-    const referralUrl = new URL(publicBaseUrl);
-    referralUrl.searchParams.set("ref", customer.referral_code);
-    referralLink = referralUrl.toString();
+  if (customer?.referral_code) {
+    try {
+      const referralUrl = new URL(publicBaseUrl || body.ticket_url || "");
+      if (!publicBaseUrl) {
+        referralUrl.pathname = referralUrl.pathname.replace(/ticket\\.html$/i, "");
+      }
+      referralUrl.search = "";
+      referralUrl.hash = "";
+      referralUrl.searchParams.set("ref", customer.referral_code);
+      referralLink = referralUrl.toString();
+    } catch (_) {
+      referralLink = undefined;
+    }
   }
 
   const e164 = normalizedRequestPhone;
