@@ -799,7 +799,7 @@ async function showScanResult(guest, code) {
     : earlyBird
       ? "VALID ENTRY + EARLY-BIRD PERK"
       : "VALID ENTRY";
-  const rewardDetail = (firstHour || earlyBird) && rewardLabel
+  const rewardDetail = !alreadyCheckedIn && (firstHour || earlyBird) && rewardLabel
     ? \`<div style="margin-top:12px;padding:12px;border-radius:10px;background:#064e3b;color:#dcfce7;font-size:14px;font-weight:900;">🎁 REWARD UNLOCKED: \${esc(rewardLabel)}<div style="font-size:11px;font-weight:600;margin-top:4px;">Issue the configured perk to this guest.</div></div>\`
     : "";
 
@@ -1688,7 +1688,11 @@ async function loadGuests(filter = "all", search = "") {
     const changeOpts = { event: "*", schema: "public", table: "guests" };
     if (state.venue_id) changeOpts.filter = `venue_id=eq.${state.venue_id}`;
     guestsChannel = sb.channel(channelName)
-      .on("postgres_changes", changeOpts, () => loadGuests(filter, search))
+      .on("postgres_changes", changeOpts, () => {
+        loadGuests(filter, search);
+        loadPartnerStatus();
+        if (activeTab === "analytics") scheduleAnalyticsRefresh();
+      })
       .subscribe();
   }
 }
