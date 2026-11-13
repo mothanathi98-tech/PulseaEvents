@@ -15,6 +15,7 @@ declare
   v_event_id integer;
   v_first_event_start timestamptz;
   v_late_event_start timestamptz;
+  v_original_published_at timestamptz;
   v_past_event_start timestamptz :=
     (date_trunc('day', now() at time zone 'Africa/Johannesburg') - interval '1 day'
       + interval '20 hours') at time zone 'Africa/Johannesburg';
@@ -36,6 +37,33 @@ declare
   v_silver_tier jsonb;
   i integer;
 begin
+  -- Publication timestamp stays fixed when an organiser edits an existing event.
+  insert into public.venues(id, name, slug)
+  values (v_early_venue, 'Rewards Test Early Venue', 'test-early-' || v_suffix);
+
+  insert into public.public_event(
+    venue_id, slug, name, countdown_target, event_start_at, published_at,
+    total_capacity, early_bird_reward_type, first_hour_reward_type
+  )
+  values (
+    v_early_venue, 'test-early-' || v_suffix, 'Rewards Test Early Event',
+    now() + interval '36 days', now() + interval '36 days', now() - interval '36 days',
+    100, 'FREE_WELCOME_DRINK', 'VIP_WRISTBAND'
+  )
+  returning published_at into v_original_published_at;
+
+  update public.public_event
+  set countdown_target = countdown_target + interval '15 minutes'
+  where venue_id = v_early_venue;
+
+  if (select published_at from public.public_event where venue_id = v_early_venue)
+      is distinct from v_original_published_at then
+    raise exception 'Publication timestamp failed: a settings edit reset the event listing clock';
+  end if;
+
+  delete from public.public_event where venue_id = v_early_venue;
+  delete from public.venues where id = v_early_venue;
+
   -- A: Early Bird buyer / 36 days before doors; B: last-minute General buyer.
   insert into public.venues(id, name, slug)
   values (v_early_venue, 'Rewards Test Early Venue', 'test-early-' || v_suffix);
