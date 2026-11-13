@@ -196,7 +196,7 @@ describe("Pulsea Events rewards checkout compatibility", () => {
   it("keeps the ticket code and QR code as the fallback if no reward was unlocked", () => {
     expect(ticket).toContain("new QRCode");
     expect(ticket).toContain("tCode");
-    expect(client).toContain("Arrive within the first 60 minutes after doors open");
+    expect(ticket).toContain("tCheckedIn");
   });
 });
 
