@@ -179,7 +179,7 @@ export async function handleSendWhatsApp(req: Request): Promise<Response> {
     try {
       const referralUrl = new URL(publicBaseUrl || body.ticket_url || "");
       if (!publicBaseUrl) {
-        referralUrl.pathname = referralUrl.pathname.replace(/ticket\\.html$/i, "");
+        referralUrl.pathname = referralUrl.pathname.replace(/ticket\.html$/i, "");
       }
       referralUrl.search = "";
       referralUrl.hash = "";
