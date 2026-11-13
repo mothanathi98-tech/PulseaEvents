@@ -330,6 +330,10 @@ begin
       'gold-' || i || '-' || v_suffix || '@test.invalid', 'General', 120, 0,
       'TEST-GOLD-' || i || '-' || left(v_suffix, 8), false, v_past_event_start - interval '10 days'
     );
+
+    if i = 16 and (select partner_tier from public.venues where id = v_gold_venue) <> 'gold' then
+      raise exception 'Scenario G failed: Gold was not unlocked immediately at 80 percent';
+    end if;
   end loop;
 
   v_tier := public.evaluate_venue_partner_tier(v_gold_venue);
