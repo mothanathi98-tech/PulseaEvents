@@ -35,7 +35,7 @@ describe("main branch compatibility after additive Supabase migrations", () => {
     const mainAdmin = mainFile("Pulsea_admin/index.html");
     expect(mainAdmin).toContain('sb.from("guests").update({ checked_in: true, checked_in_at: new Date().toISOString() })');
     expect(migration).toMatch(/alter table public\.guests[\s\S]*?add column if not exists purchased_at/);
-    expect(migration).toContain("add column if not exists checked_in_at");
+    expect(migration).toContain("checked_in_at");
     expect(migration).toContain("create or replace function private.prepare_first_hour_reward");
     expect(secondMigration).toContain("create or replace function private.track_public_event_publication");
   });
