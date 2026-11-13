@@ -1,2 +1,8 @@
 [functions.payfast-itn]
 verify_jwt = false
+
+[functions.post-event-rewards]
+verify_jwt = false
+
+[functions.referral-notifications]
+verify_jwt = false
