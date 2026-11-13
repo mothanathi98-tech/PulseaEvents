@@ -171,6 +171,35 @@ describe("Ticket delivery", () => {
   });
 });
 
+describe("Pulsea Events rewards checkout compatibility", () => {
+  it("accepts a promo/referral code and sends it to server-side payment validation", () => {
+    expect(client).toContain('id="fPromo"');
+    expect(client).toContain("promo_code: promoCode || null");
+    expect(client).toContain("referralCode");
+  });
+
+  it("explains the 30-day Early Bird value proposition on the event page", () => {
+    expect(client).toContain("Free Welcome Drink + 50 Pulsea Points");
+    expect(client).toContain("Buy 30+ days before doors open");
+  });
+
+  it("uses the additive v2 ticket lookup while the original lookup remains a backend compatibility API", () => {
+    expect(ticket).toContain("get_ticket_by_code_v2");
+  });
+
+  it("renders unlocked ticket perks and a personal referral link", () => {
+    expect(ticket).toContain("UNLOCKED PERK");
+    expect(ticket).toContain("tReferralLink");
+    expect(client).toContain("referral_link: referralLink");
+  });
+
+  it("keeps the ticket code and QR code as the fallback if no reward was unlocked", () => {
+    expect(ticket).toContain("new QRCode");
+    expect(ticket).toContain("tCode");
+    expect(client).toContain("Arrive within the first 60 minutes after doors open");
+  });
+});
+
 describe("Ticket page and QR code", () => {
   it("loads the QRCode library", () => {
     expect(ticket).toContain("qrcodejs");
