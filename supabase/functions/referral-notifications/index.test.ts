@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { buildReferralTemplateBody } from "./index.ts";
+import { buildReferralTemplateBody } from "../_shared/referral-template.ts";
 
 describe("Verified referral notification", () => {
   it("builds the WhatsApp template with the friend, event, voucher and Fast Pass", () => {
