@@ -29,6 +29,8 @@ declare
   v_early_customer uuid;
   v_early_points integer;
   v_attended integer;
+  v_server_checkin timestamptz;
+  v_legacy_first_hour boolean;
   v_reward_count integer;
   v_tier jsonb;
   v_silver_tier jsonb;
@@ -198,6 +200,35 @@ begin
   v_first_result := public.check_in_guest(v_first_guest, v_first_venue);
   if not coalesce((v_first_result ->> 'first_hour_reward_unlocked')::boolean, false) then
     raise exception 'Scenario D failed: manual code check-in did not unlock the same first-hour perk';
+  end if;
+
+  -- Legacy main scanner compatibility: it still writes the same columns,
+  -- but a forged browser time is overwritten with clock_timestamp() by the DB.
+  insert into public.guests(
+    venue_id, name, phone, email, ticket_type, price, plus_ones, code,
+    checked_in, purchased_at
+  )
+  values (
+    v_first_venue, 'Legacy Main Scanner', '089' || right(v_suffix, 7),
+    'legacy-' || v_suffix || '@test.invalid', 'General', 120, 0,
+    'TEST-LEGACY-' || left(v_suffix, 12), false, now() - interval '1 day'
+  )
+  returning id into v_first_guest;
+
+  update public.guests
+  set checked_in = true,
+      checked_in_at = v_first_event_start + interval '2 hours'
+  where id = v_first_guest;
+
+  select checked_in_at, first_hour_reward_unlocked
+    into v_server_checkin, v_legacy_first_hour
+  from public.guests
+  where id = v_first_guest;
+
+  if v_server_checkin < v_first_event_start
+     or v_server_checkin > v_first_event_start + interval '60 minutes'
+     or not v_legacy_first_hour then
+    raise exception 'Legacy main scanner compatibility failed: forged browser timestamp was not replaced';
   end if;
 
   -- A check-in after minute 60 is valid entry, but not eligible for the punctual reward.
