@@ -88,10 +88,10 @@ describe("Pulsea scanner and check-in", () => {
     expect(page).toContain("handleScan(decodedText)");
   });
 
-  it("checks a valid ticket in", () => {
-    expect(page).toContain("checked_in: true");
-    expect(page).toContain("checked_in_at: new Date().toISOString()");
-    expect(page).toContain("Now checked in");
+  it("checks a valid ticket in through the shared rewards-aware RPC", () => {
+    expect(page).toContain('sb.rpc("check_in_guest"');
+    expect(page).toContain("first_hour_reward_unlocked");
+    expect(page).toContain("REWARD UNLOCKED");
     expect(buildScanResultSummary({ checked_in: false, name: "Lebo", ticket_type: "General" }, "PS123")).toMatchObject({
       found: true,
       alreadyCheckedIn: false,
@@ -127,10 +127,12 @@ describe("Pulsea analytics", () => {
       "Checked In",
       "Total People",
       "Est. Revenue",
-      "Real-Time Pulse",
+      "Real-Time PULSEA",
       "Ticket Breakdown",
       "Attendance Progress",
       "Revenue Breakdown",
+      "Early Arrivals (First Hour)",
+      "Reward & Promo Performance",
       "Check-In Activity (Last 8 Hours)",
       "In last 30 min",
       "Still Outside",
@@ -165,8 +167,8 @@ describe("Pulsea Save Settings", () => {
   });
 
   it("requires owner role before saving", () => {
-    expect(page).toContain("verifyRoleFromServer(state.user?.id)");
-    expect(page).toContain('serverRole !== "owner"');
+    expect(page).toContain("loadUserProfile(state.user?.id)");
+    expect(page).toContain('serverProfile.role !== "owner"');
     expect(page).toContain("Owner access required");
     expect(hasRequiredRole("coowner", "owner")).toBe(false);
   });
