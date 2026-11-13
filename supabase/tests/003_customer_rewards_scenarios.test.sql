@@ -111,7 +111,7 @@ begin
     'reward-test-' || v_suffix, v_early_venue, 'VIP', 20000, 'ZAR',
     'Referral Buyer Scenario E', 'refbuyer-' || v_suffix || '@test.invalid',
     '084' || right(v_suffix, 7), 0, 'Rewards Test Early Event',
-    'confirmed', now() + interval '1 hour', v_referrer, v_event_id
+    'pending', now() + interval '1 hour', v_referrer, v_event_id
   );
 
   insert into public.guests(
