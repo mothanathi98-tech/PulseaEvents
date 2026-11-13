@@ -28,7 +28,8 @@ export function parseTicketSelection(ticketValue) {
  */
 function cleanPrice(value, fallback) {
   const raw = String(value ?? "").trim().replace(/^R\s*/i, "");
-  return raw ? "R" + raw : fallback;
+  if (!raw || (Number.isFinite(Number(raw)) && Number(raw) <= 0)) return fallback;
+  return "R" + raw;
 }
 
 export function formatDisplayPrices(settings = {}) {
@@ -187,9 +188,8 @@ export function buildTicketUrl(baseUrl, code) {
   const venue = typeof window !== "undefined"
     ? new URLSearchParams(window.location.search).get("venue")
     : null;
-  const params = new URLSearchParams({ code: code });
-  if (venue) params.set("venue", venue);
-  return baseUrl + "?" + params.toString();
+  const query = "code=" + encodeURIComponent(String(code ?? ""));
+  return baseUrl + "?" + query + (venue ? "&venue=" + encodeURIComponent(venue) : "");
 }
 
 /**
