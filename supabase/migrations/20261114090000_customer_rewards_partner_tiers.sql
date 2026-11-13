@@ -170,7 +170,7 @@ create table if not exists public.customer_point_ledger (
   source_customer_id uuid references public.customers(id) on delete set null,
   guest_id uuid references public.guests(id) on delete set null,
   venue_id uuid references public.venues(id) on delete set null,
-  points integer not null check (points <> 0),
+  points integer not null check (points >= 0),
   reason text not null,
   idempotency_key text not null unique,
   created_at timestamptz not null default now()
