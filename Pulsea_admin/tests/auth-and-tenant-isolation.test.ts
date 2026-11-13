@@ -84,13 +84,13 @@ describe("Pulsea tenant isolation - regression checks", () => {
 });
 
 describe("Pulsea cross-venue safety contract", () => {
-  it("does not use the old global id=1 shortcut for tenant reads in the bridge", () => {
-    expect(bridge).not.toContain('args[0] === "id" && args[1] === 1');
+  it("does not use the old global id=1 shortcut for tenant reads", () => {
+    expect(page).not.toContain('args[0] === "id" && args[1] === 1');
   });
 
-  it("uses the venue as the tenant identity instead of event id", () => {
-    expect(bridge).toContain("venue_id");
-    expect(bridge).toContain("venueId");
+  it("uses the authenticated venue id for tenant identity", () => {
+    expect(page).toContain("state.venue_id");
+    expect(page).toContain("globalThis.__PULSEA_VENUE_ID = profile.venue_id");
   });
 
   it("covers the user-facing behaviors that must remain venue-local", () => {
