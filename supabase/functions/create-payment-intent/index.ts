@@ -16,7 +16,7 @@ const validPhone = (v: string) => v.length <= 20 && /^[0-9+()\-\s]*$/.test(v);
 const newReference = () => `pulsea_${crypto.randomUUID().replaceAll("-", "")}`;
 const uuidLike = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const normalizePhone = (value: string) => {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   if (digits.startsWith("27")) return digits;
   if (digits.startsWith("0")) return "27" + digits.slice(1);
   return digits.length === 9 ? "27" + digits : digits;
@@ -198,6 +198,9 @@ Deno.serve(async (req) => {
     Number(paymentSettings.commission_percentage) > 99 ||
     !paymentSettings.payfast_split_merchant_id?.trim()
   ) {
+    if (rewardVoucherId) {
+      await db.rpc("release_rewards_voucher_reservation", { p_payment_reference: reference });
+    }
     return json({ error: "Venue PayFast payment terms are not configured" }, 500);
   }
 
