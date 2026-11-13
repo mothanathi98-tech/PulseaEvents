@@ -14,6 +14,9 @@ export interface WhatsAppPayload {
   plus_ones?: number;
   payment_ref?: string;
   reference?: string;
+  reward_unlocked?: boolean;
+  reward_types?: string[];
+  referral_link?: string;
 }
 
 const origin = Deno.env.get("ALLOWED_ORIGIN") || "*";
@@ -52,18 +55,33 @@ export function normalizeDisplayPrice(price: string | number | undefined | null)
 export function buildWhatsAppMessage(body: WhatsAppPayload): string {
   const { name, code, ticket_url, ticket_type, event_name, price, plus_ones } = body;
   const displayPrice = normalizeDisplayPrice(price);
-  const extras = plus_ones && plus_ones > 0 ? `\n👥 *Plus Ones:* ${plus_ones}` : "";
-  const priceStr = displayPrice ? `\n💰 *Paid:* ${displayPrice}` : "";
-  const linkStr = ticket_url ? `\n\n🔗 *Your Ticket & QR Code:*\n${ticket_url}` : "";
+  const extras = plus_ones && plus_ones > 0 ? "\n👥 *Plus Ones:* " + plus_ones : "";
+  const priceStr = displayPrice ? "\n💰 *Paid:* " + displayPrice : "";
+  const linkStr = ticket_url ? "\n\n🔗 *Your Ticket & QR Code:*\n" + ticket_url : "";
+  const rewardTypes = Array.isArray(body.reward_types) ? body.reward_types : [];
+  const rewardLabels: Record<string, string> = {
+    FREE_WELCOME_DRINK: "Free Welcome Drink — show this at the bar",
+    SKIP_THE_QUEUE: "Skip-the-Queue Fast Pass",
+    VIP_WRISTBAND: "VIP Wristband",
+    NEXT_EVENT_DISCOUNT: "Next Event Discount",
+  };
+  const rewardSection = body.reward_unlocked && rewardTypes.length
+    ? "\n\n🎁 *UNLOCKED PERK*\n" + rewardTypes.map(type => rewardLabels[type] || type.replaceAll("_", " ")).join("\n")
+    : "";
+  const arrivalPrompt = "\n\n⏱️ Arrive within the first 60 minutes after doors open to unlock an on-site arrival perk.";
+  const referralSection = body.referral_link
+    ? "\n\n🤝 *Invite a friend:* " + body.referral_link +
+      "\nThey get R20 off. You earn 100 Pulsea Points after their paid booking."
+    : "";
 
   return (
-    `🎟️ *TICKET CONFIRMED — ${(event_name || "PULSEA").toUpperCase()}*\n\n` +
-    `👤 *Name:* ${name}\n` +
-    `🎫 *Ticket Type:* ${ticket_type || "General"}\n` +
-    `🔑 *Your Code:* \`${code}\`` +
-    priceStr + extras + linkStr +
-    `\n\n_Screenshot this message or open the link above to view your QR code. Show it at the door._\n\n` +
-    `*Powered by PULSEA™*`
+    "🎟️ *TICKET CONFIRMED — " + (event_name || "PULSEA").toUpperCase() + "*\n\n" +
+    "👤 *Name:* " + name + "\n" +
+    "🎫 *Ticket Type:* " + (ticket_type || "General") + "\n" +
+    "🔑 *Your Code:* " + code +
+    priceStr + extras + linkStr + rewardSection + arrivalPrompt + referralSection +
+    "\n\n_Screenshot this message or open the link above to view your QR code. Show it at the door._\n\n" +
+    "*Powered by PULSEA™*"
   );
 }
 
@@ -128,7 +146,7 @@ export async function handleSendWhatsApp(req: Request): Promise<Response> {
 
   const { data: guest, error: guestError } = await db
     .from("guests")
-    .select("email, phone, payment_ref, code")
+    .select("id, email, phone, payment_ref, code, name, ticket_type, plus_ones, reward_unlocked, reward_types, customer_id")
     .eq("code", code)
     .maybeSingle();
 
@@ -150,8 +168,31 @@ export async function handleSendWhatsApp(req: Request): Promise<Response> {
     return json({ error: "Authenticated caller or verified ticket reference required" }, 401);
   }
 
+  const { data: customer, error: customerError } = guest.customer_id
+    ? await db.from("customers").select("referral_code").eq("id", guest.customer_id).maybeSingle()
+    : { data: null, error: null };
+  if (customerError) return json({ error: "Unable to load customer referral profile" }, 503);
+
+  let referralLink: string | undefined;
+  const publicBaseUrl = Deno.env.get("PUBLIC_TICKET_BASE_URL");
+  if (publicBaseUrl && customer?.referral_code) {
+    const referralUrl = new URL(publicBaseUrl);
+    referralUrl.searchParams.set("ref", customer.referral_code);
+    referralLink = referralUrl.toString();
+  }
+
   const e164 = normalizedRequestPhone;
-  const messageText = buildWhatsAppMessage({ ...body, phone, name, code });
+  const messageText = buildWhatsAppMessage({
+    ...body,
+    phone: guest.phone || phone,
+    name: guest.name || name,
+    code: guest.code,
+    ticket_type: guest.ticket_type || body.ticket_type,
+    plus_ones: guest.plus_ones || 0,
+    reward_unlocked: guest.reward_unlocked === true,
+    reward_types: Array.isArray(guest.reward_types) ? guest.reward_types : [],
+    referral_link: referralLink,
+  });
 
   const phoneNumberId = Deno.env.get("META_PHONE_NUMBER_ID");
   const accessTokenSecret = Deno.env.get("META_ACCESS_TOKEN");
