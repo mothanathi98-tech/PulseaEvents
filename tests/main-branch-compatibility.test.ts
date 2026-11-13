@@ -58,7 +58,7 @@ describe("main branch compatibility after additive Supabase migrations", () => {
   it("uses additive schema changes and keeps legacy scanner writes reward-aware", () => {
     expect(migration).toContain("add column if not exists reward_unlocked");
     expect(migration).toContain("add column if not exists customer_id");
-    expect(thirdMigration).toContain("before insert on public.guests");
+    expect(migration).toContain("before insert on public.guests");
     expect(thirdMigration).toContain("after insert on public.guests");
     expect(migration).toContain("after update of checked_in on public.guests");
   });
