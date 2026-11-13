@@ -1,4 +1,6 @@
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { buildReferralTemplateBody } from "../_shared/referral-template.ts";
+export { buildReferralTemplateBody } from "../_shared/referral-template.ts";
 
 type QueueItem = {
   id: string;
@@ -40,29 +42,6 @@ function normalizePhone(phone: string): string {
   return digits.length === 9 ? "27" + digits : digits;
 }
 
-export function buildReferralTemplateBody(params: {
-  friendName: string;
-  eventName: string;
-  voucherCode: string;
-}) {
-  return {
-    messaging_product: "whatsapp",
-    type: "template",
-    template: {
-      name: "pulsea_referral_reward",
-      language: { code: "en" },
-      components: [{
-        type: "body",
-        parameters: [
-          { type: "text", text: safeText(params.friendName) },
-          { type: "text", text: safeText(params.eventName) },
-          { type: "text", text: safeText(params.voucherCode, 40) },
-          { type: "text", text: "Skip-the-Queue Fast Pass" },
-        ],
-      }],
-    },
-  };
-}
 
 async function deliverWhatsApp(
   customer: Customer,
