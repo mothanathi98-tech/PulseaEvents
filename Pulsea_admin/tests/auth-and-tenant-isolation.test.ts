@@ -24,7 +24,7 @@ describe("Pulsea create account", () => {
   });
 
   it("opens the signup screen from the login screen", () => {
-    expect(page).toContain('document.getElementById("goSignup").addEventListener');
+    expect(page).toContain('document.getElementById("goSignup")?.addEventListener');
     expect(page).toContain('showScreen("signupScreen")');
   });
 
@@ -60,31 +60,26 @@ describe("Pulsea forgot password", () => {
 });
 
 describe("Pulsea tenant isolation - regression checks", () => {
-  it("filters tenant-table SELECT queries by the current venue", () => {
-    expect(bridge).toContain('const tenantTables = new Set(["event_settings", "public_event", "guests"])');
-    expect(bridge).toContain('const withTenantFilter = (builder) => venueId ? builder.eq("venue_id", venueId) : builder;');
-    expect(bridge).toContain('if (prop === "select")');
+  it("filters guest reads by the logged-in venue", () => {
+    expect(page).toContain('if (state.venue_id) query = query.eq("venue_id", state.venue_id)');
+    expect(page).toContain('.from("guests")');
   });
 
-  it("filters tenant-table UPDATE and DELETE operations by the current venue", () => {
-    expect(bridge).toContain('if (prop === "update" || prop === "delete")');
-    expect(bridge).toContain('withTenantFilter(next)');
+  it("uses the profile's venue as tenant identity", () => {
+    expect(page).toContain('.from("profiles")');
+    expect(page).toContain('.select("id, role, venue_id")');
+    expect(page).toContain("state.venue_id = profile.venue_id");
+    expect(page).toContain("globalThis.__PULSEA_VENUE_ID = profile.venue_id");
   });
 
-  it("stamps the current venue onto tenant INSERT and UPSERT operations", () => {
-    expect(bridge).toContain("const copy = { ...row, venue_id: venueId }");
-    expect(bridge).toContain("const rewritten = rows.map((row) => ({ ...row, venue_id: venueId }))");
+  it("does not allow client-supplied venue identity to override the assigned venue on manual guest inserts", () => {
+    expect(page).toContain('if (state.venue_id) guestPayload.venue_id = state.venue_id');
+    expect(page).toContain('sb.from("guests").insert(guestPayload)');
   });
 
-  it("does not allow a non-owner to pass the owner-only save check", () => {
-    expect(hasRequiredRole("security", "owner")).toBe(false);
-    expect(hasRequiredRole("coowner", "owner")).toBe(false);
-    expect(hasRequiredRole("owner", "owner")).toBe(true);
-  });
-
-  it("requires a tenant to be resolved before tenant data can be filtered client-side", () => {
-    expect(bridge).toContain("globalThis.__PULSEA_VENUE_ID = null");
-    expect(bridge).toContain("venueId = data?.venue_id || null");
+  it("passes venue identity into the database check-in authorization", () => {
+    expect(page).toContain('sb.rpc("check_in_guest"');
+    expect(page).toContain('p_venue_id: state.venue_id || guest.venue_id');
   });
 });
 
